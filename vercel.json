@@ -1,7 +1,7 @@
 {
-  "installCommand": "cd FRONTEND && npm ci",
-  "buildCommand": "cd FRONTEND && npm run build",
-  "outputDirectory": "FRONTEND/dist",
+  "installCommand": "npm ci",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
   "rewrites": [
     {
       "source": "/(.*)",
