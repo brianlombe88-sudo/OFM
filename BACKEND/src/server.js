@@ -51,6 +51,10 @@ app.get('/', (req, res) => {
   res.json({ message: '🌾 OFM API is running', version: '1.0.0' });
 });
 
+app.get('/health', (req, res) => {
+  res.json({ message: '🌾 OFM API is running', version: '1.0.0' });
+});
+
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/products', require('./routes/products'));
 app.use('/api/cart', require('./routes/cart'));
@@ -63,7 +67,7 @@ app.use('/api/admin', require('./routes/admin'));
 
 const PORT = process.env.PORT || 5000;
 connectDatabase().then(() => {
-  app.listen(PORT, () => {
-    console.log(`🚀 Server running on http://localhost:${PORT}`);
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`🚀 Server running on 0.0.0.0:${PORT}`);
   });
 });

@@ -10,7 +10,7 @@ npm run dev
 
 Ensure `.env` contains `MONGODB_URI` and `JWT_SECRET` (already present).
 
-Health: `GET /`
+Health: `GET /health` (also available at `GET /`)
 Register: `POST /api/auth/register`
 Login: `POST /api/auth/login`
 Products: `GET /api/products`, `POST /api/products` (auth)

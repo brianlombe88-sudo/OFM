@@ -9,4 +9,6 @@ npm install
 npm run dev
 ```
 
-Set `VITE_API_URL` in your environment to point at the backend (default `http://localhost:5000`).
+Set `VITE_API_URL` to override the API endpoint. Development defaults to
+`http://localhost:5000`; production defaults to
+`https://ofm-backend.onrender.com`.
