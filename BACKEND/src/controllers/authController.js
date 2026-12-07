@@ -10,7 +10,7 @@ const normalizeRole = (role) => {
 
 const register = async (req, res) => {
   try {
-    const { name, email, phone, password, role, location } = req.body;
+    const { name, email, phone, password, role, location, defaultCurrency } = req.body;
 
     if (!name || !email || !phone || !password) {
       return res.status(400).json({ message: 'Name, email, phone and password are required' });
@@ -27,6 +27,7 @@ const register = async (req, res) => {
       phone,
       password,
       role: safeRole,
+      defaultCurrency,
       location
     });
     
@@ -42,7 +43,8 @@ const register = async (req, res) => {
         id: user._id,
         name: user.name,
         email: user.email,
-        role: user.role
+        role: user.role,
+        defaultCurrency: user.defaultCurrency
       }
     });
   } catch (error) {
@@ -74,7 +76,8 @@ const login = async (req, res) => {
         id: user._id,
         name: user.name,
         email: user.email,
-        role: user.role
+        role: user.role,
+        defaultCurrency: user.defaultCurrency
       }
     });
   } catch (error) {
@@ -88,10 +91,12 @@ const getMe = async (req, res) => {
 
 const updateProfile = async (req, res) => {
   try {
-    const { name, phone, location, bio, profilePhoto } = req.body;
+    const { name, phone, location, bio, profilePhoto, defaultCurrency } = req.body;
+    const updates = { name, phone, location, bio, profilePhoto };
+    if (defaultCurrency) updates.defaultCurrency = defaultCurrency;
     const user = await User.findByIdAndUpdate(
       req.user._id,
-      { name, phone, location, bio, profilePhoto },
+      updates,
       { new: true }
     ).select('-password');
     res.json({ user });

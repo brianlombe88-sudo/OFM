@@ -1,197 +1,104 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { getAdminDashboard, getAdminProducts, getAdminTransactions } from '../api'
+import { formatCurrency } from '../utils/currency'
 
-const marketPulse = [
-  { label: 'Active sellers', value: '438', delta: '+12%' },
-  { label: 'Buyers this week', value: '2,104', delta: '+8%' },
-  { label: 'Deliveries in motion', value: '76', delta: '+19%' },
-  { label: 'Platform volume', value: '₦45.2M', delta: '+21%' }
-]
-
-const alerts = [
-  { title: 'Tomato demand up 27%', detail: 'North region is trending above forecast for 3 days.', tone: 'amber' },
-  { title: 'Two transport routes overloaded', detail: 'Consider redistributing loads near Kafanchan.', tone: 'red' },
-  { title: '3 sellers need verification', detail: 'Farm records and identity checks pending approval.', tone: 'green' }
-]
-
-const moderationQueue = [
-  { type: 'Seller', name: 'Green Valley Farms', status: 'Awaiting verification' },
-  { type: 'Transporter', name: 'Musa Logistics', status: 'Route review' },
-  { type: 'Product', name: 'Fresh cabbage bundle', status: 'Price flagged' }
-]
-
-const transactionRows = [
-  { id: 'OFM-2041', buyer: 'Grace K.', seller: 'Adu Farms', amount: '₦78,500', status: 'Settled' },
-  { id: 'OFM-2048', buyer: 'Samuel T.', seller: 'Ndoma Produce', amount: '₦31,200', status: 'In transit' },
-  { id: 'OFM-2051', buyer: 'Mariam A.', seller: 'Bilkisu Harvest', amount: '₦61,900', status: 'Pending' }
-]
+function getUser() {
+  try {
+    return JSON.parse(localStorage.getItem('fm_user') || 'null')
+  } catch {
+    return null
+  }
+}
 
 export default function AdminDashboard() {
   const navigate = useNavigate()
   const token = localStorage.getItem('fm_token')
-  const user = token ? JSON.parse(localStorage.getItem('fm_user') || '{}') : null
+  const [user] = useState(getUser)
+  const [stats, setStats] = useState(null)
+  const [transactions, setTransactions] = useState([])
+  const [products, setProducts] = useState([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
 
   useEffect(() => {
     if (!token) {
       navigate('/login')
       return
     }
-    if (!user || user.role !== 'admin') {
+    if (user?.role !== 'admin') {
       navigate('/')
       return
     }
-    setLoading(false)
-  }, [token, user, navigate])
+    let active = true
+    Promise.all([
+      getAdminDashboard(token),
+      getAdminTransactions(token),
+      getAdminProducts(token)
+    ]).then(([dashboardData, transactionData, productData]) => {
+      const requestError = dashboardData.message || transactionData.message || productData.message
+      if (requestError) throw new Error(requestError)
+      if (!active) return
+      setStats(dashboardData.stats || null)
+      setTransactions(transactionData.transactions || [])
+      setProducts(productData.products || [])
+    }).catch(requestError => {
+      if (active) setError(requestError.message || 'Admin data could not be loaded.')
+    }).finally(() => {
+      if (active) setLoading(false)
+    })
+    return () => { active = false }
+  }, [navigate, token, user])
 
-  const summary = useMemo(() => ({
-    pendingApprovals: 18,
-    openDisputes: 6,
-    completedReturns: 14,
-    commissionPool: '₦6.8M'
-  }), [])
-
-  if (loading) return <p className="py-8 text-center text-gray-500">Loading OFM control room…</p>
+  if (loading) return <div className="dashboard-shell"><div className="dashboard-loading">Loading OFM administration…</div></div>
 
   return (
-    <div className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6">
-      <header className="rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-900 p-6 text-white shadow-lg">
-        <p className="text-xs font-bold uppercase tracking-[0.22em] text-slate-300">OFM Control Room</p>
-        <div className="mt-3 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
-          <div>
-            <h1 className="text-3xl font-extrabold sm:text-4xl">Admin Market Pulse</h1>
-            <p className="mt-2 max-w-2xl text-slate-200">Watch supply, demand, trust, logistics, and transactions across the live agricultural network.</p>
-          </div>
-          <button className="rounded-xl bg-indigo-400 px-5 py-3 font-bold text-slate-950 shadow hover:bg-indigo-300">Launch market briefing</button>
-        </div>
+    <div className="dashboard-shell space-y-7">
+      <header className="dashboard-hero">
+        <div><p className="section-kicker !text-green-100">OFM administration</p><h1>Marketplace overview</h1><p>Live totals and recent platform activity from the database.</p></div>
       </header>
+      {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-red-800">{error}</div>}
+      {stats && <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Stat label="Registered users" value={stats.totalUsers} />
+        <Stat label="Active sellers" value={stats.totalSellers} />
+        <Stat label="Product listings" value={stats.totalProducts} />
+        <Stat label="Orders placed" value={stats.totalOrders} />
+      </section>}
 
-      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        {marketPulse.map((item) => (
-          <div key={item.label} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between text-sm text-slate-500">
-              <span>{item.label}</span>
-              <span className="rounded-full bg-emerald-100 px-2 py-1 text-xs font-bold text-emerald-700">{item.delta}</span>
-            </div>
-            <div className="mt-4 text-3xl font-extrabold text-slate-900">{item.value}</div>
-          </div>
-        ))}
-      </section>
-
-      <section className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="mb-5 flex items-center justify-between">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-widest text-indigo-700">Live network</p>
-              <h2 className="mt-1 text-2xl font-bold text-slate-900">OFM Intelligence</h2>
-            </div>
-            <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-700">Healthy</span>
-          </div>
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="rounded-xl bg-slate-100 p-4">
-              <p className="text-sm font-semibold text-slate-600">High-demand products</p>
-              <ul className="mt-3 space-y-2 text-sm text-slate-700">
-                <li>Tomatoes · +27% vs. last week</li>
-                <li>Maize · +18% across two regions</li>
-                <li>Onions · strong urban demand</li>
-              </ul>
-            </div>
-            <div className="rounded-xl bg-slate-100 p-4">
-              <p className="text-sm font-semibold text-slate-600">Risk signals</p>
-              <ul className="mt-3 space-y-2 text-sm text-slate-700">
-                <li>3 delivery routes delayed</li>
-                <li>4 inactive sellers flagged</li>
-                <li>1 unusual transaction pattern</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-
-        <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-widest text-indigo-700">Market alerts</p>
-            <h2 className="mt-1 text-2xl font-bold text-slate-900">Alert Board</h2>
-          </div>
-          {alerts.map((alert) => (
-            <div key={alert.title} className={`rounded-xl border p-4 ${alert.tone === 'amber' ? 'border-amber-200 bg-amber-50' : alert.tone === 'red' ? 'border-red-200 bg-red-50' : 'border-emerald-200 bg-emerald-50'}`}>
-              <div className="font-bold text-slate-900">{alert.title}</div>
-              <div className="mt-1 text-sm text-slate-700">{alert.detail}</div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="grid gap-6 xl:grid-cols-2">
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <p className="text-xs font-bold uppercase tracking-widest text-indigo-700">Verification queue</p>
-          <h2 className="mt-1 text-2xl font-bold text-slate-900">Seller & transporter review</h2>
-          <div className="mt-5 space-y-3">
-            {moderationQueue.map((item) => (
-              <div key={item.name} className="flex items-center justify-between rounded-xl border border-slate-200 p-3">
-                <div>
-                  <div className="text-sm font-semibold text-slate-800">{item.type}</div>
-                  <div className="text-slate-600">{item.name}</div>
-                </div>
-                <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">{item.status}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <p className="text-xs font-bold uppercase tracking-widest text-indigo-700">Financial overview</p>
-          <h2 className="mt-1 text-2xl font-bold text-slate-900">Platform settlements</h2>
-          <div className="mt-5 grid gap-4 sm:grid-cols-2">
-            <SummaryTile label="Pending approvals" value={summary.pendingApprovals} />
-            <SummaryTile label="Open disputes" value={summary.openDisputes} />
-            <SummaryTile label="Completed returns" value={summary.completedReturns} />
-            <SummaryTile label="Commission pool" value={summary.commissionPool} />
-          </div>
-        </div>
-      </section>
-
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="mb-5 flex items-center justify-between">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-widest text-indigo-700">Transaction audit</p>
-            <h2 className="mt-1 text-2xl font-bold text-slate-900">Recent settlements</h2>
-          </div>
-          <button className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700">Export CSV</button>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="min-w-full text-left text-sm">
-            <thead>
-              <tr className="border-b text-slate-500">
-                <th className="px-3 py-3">Order</th>
-                <th className="px-3 py-3">Buyer</th>
-                <th className="px-3 py-3">Seller</th>
-                <th className="px-3 py-3">Amount</th>
-                <th className="px-3 py-3">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {transactionRows.map((row) => (
-                <tr key={row.id} className="border-b last:border-0">
-                  <td className="px-3 py-3 font-mono font-semibold">{row.id}</td>
-                  <td className="px-3 py-3">{row.buyer}</td>
-                  <td className="px-3 py-3">{row.seller}</td>
-                  <td className="px-3 py-3 font-bold text-slate-800">{row.amount}</td>
-                  <td className="px-3 py-3"><span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-800">{row.status}</span></td>
-                </tr>
-              ))}
-            </tbody>
+      <section className="dashboard-panel">
+        <div className="mb-4"><p className="section-kicker">Database records</p><h2>Recent transactions</h2></div>
+        {transactions.length ? <div className="table-wrap">
+          <table><thead><tr><th>Transaction</th><th>Buyer</th><th>Seller</th><th>Amount</th><th>Platform fee</th><th>Status</th></tr></thead>
+            <tbody>{transactions.map(transaction => <tr key={transaction._id}>
+              <td className="font-mono">#{String(transaction._id).slice(-8).toUpperCase()}</td>
+              <td>{transaction.buyer?.name || '—'}</td>
+              <td>{transaction.seller?.name || '—'}</td>
+              <td className="font-semibold">{formatCurrency(transaction.amount, transaction.currency)}</td>
+              <td>{formatCurrency(transaction.platformFee, transaction.currency)}</td>
+              <td><span className="status-pill">{transaction.status}</span></td>
+            </tr>)}</tbody>
           </table>
-        </div>
+        </div> : <div className="dashboard-empty">No transactions are recorded yet.</div>}
+      </section>
+
+      <section className="dashboard-panel">
+        <div className="mb-4"><p className="section-kicker">Inventory</p><h2>Recent product listings</h2></div>
+        {products.length ? <div className="table-wrap">
+          <table><thead><tr><th>Product</th><th>Seller</th><th>Category</th><th>Price</th><th>Availability</th></tr></thead>
+            <tbody>{products.map(product => <tr key={product._id}>
+              <td className="font-semibold">{product.title}</td>
+              <td>{product.seller?.name || '—'}</td>
+              <td>{product.category || '—'}</td>
+              <td>{formatCurrency(product.price, product.currency)}</td>
+              <td><span className={`status-pill${product.isSoldOut || !product.quantity ? ' danger' : ''}`}>{product.isSoldOut || !product.quantity ? 'Sold out' : `${product.quantity} ${product.unit || 'units'}`}</span></td>
+            </tr>)}</tbody>
+          </table>
+        </div> : <div className="dashboard-empty">No product listings found.</div>}
       </section>
     </div>
   )
 }
 
-function SummaryTile({ label, value }) {
-  return (
-    <div className="rounded-xl bg-slate-100 p-4">
-      <div className="text-sm text-slate-500">{label}</div>
-      <div className="mt-2 text-2xl font-extrabold text-slate-900">{value}</div>
-    </div>
-  )
+function Stat({ label, value }) {
+  return <article className="dashboard-stat"><div className="dashboard-stat-label">{label}</div><div className="dashboard-stat-value">{Number(value || 0).toLocaleString()}</div><div className="dashboard-stat-detail">Current database count</div></article>
 }

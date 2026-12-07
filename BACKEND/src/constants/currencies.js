@@ -1,0 +1,10 @@
+const SUPPORTED_CURRENCIES = [
+  'ZMW', 'USD', 'NGN', 'ZAR', 'GBP', 'EUR', 'KES', 'TZS',
+  'UGX', 'GHS', 'BWP', 'RWF', 'CAD', 'AUD', 'INR', 'CNY',
+  'AED', 'JPY', 'CHF', 'SAR'
+];
+
+const DEFAULT_CURRENCY = 'ZMW';
+const LEGACY_CURRENCY = 'NGN';
+
+module.exports = { SUPPORTED_CURRENCIES, DEFAULT_CURRENCY, LEGACY_CURRENCY };

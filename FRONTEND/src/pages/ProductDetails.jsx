@@ -1,244 +1,158 @@
 import React, { useEffect, useState } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
-import { getProduct, addToCart as apiAddToCart, createOrder, getProductReviews } from '../api'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { addToCart as apiAddToCart, createOrder, getProduct, getProductReviews } from '../api'
+import { formatCurrency, getProductCurrency } from '../utils/currency'
+
+function locationLabel(location = {}) {
+  return [location.town, location.district, location.province].filter(Boolean).join(', ')
+}
 
 export default function ProductDetails() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const token = localStorage.getItem('fm_token')
   const [product, setProduct] = useState(null)
   const [reviews, setReviews] = useState([])
-  const [qty, setQty] = useState(1)
+  const [quantity, setQuantity] = useState(1)
   const [loading, setLoading] = useState(true)
-  const [reviewsLoading, setReviewsLoading] = useState(false)
-  const [error, setError] = useState(null)
-
-  const token = localStorage.getItem('fm_token')
-  const user = localStorage.getItem('fm_user') ? JSON.parse(localStorage.getItem('fm_user')) : null
+  const [reviewsLoading, setReviewsLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [working, setWorking] = useState(false)
 
   useEffect(() => {
-    loadProduct()
-    loadReviews()
+    let active = true
+    async function load() {
+      setLoading(true)
+      setError('')
+      try {
+        const result = await getProduct(id)
+        if (!result.product) throw new Error(result.message || 'Product not found.')
+        if (active) setProduct(result.product)
+      } catch (requestError) {
+        if (active) setError(requestError.message || 'Could not load this product.')
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+    load()
+    return () => { active = false }
   }, [id])
 
-  const loadProduct = async () => {
-    try {
-      const data = await getProduct(id)
-      setProduct(data.product)
-      setLoading(false)
-    } catch (err) {
-      setError('Failed to load product')
-      setLoading(false)
-    }
-  }
+  useEffect(() => {
+    let active = true
+    getProductReviews(id)
+      .then(result => { if (active) setReviews(result.reviews || []) })
+      .catch(() => { if (active) setReviews([]) })
+      .finally(() => { if (active) setReviewsLoading(false) })
+    return () => { active = false }
+  }, [id])
 
-  const loadReviews = async () => {
-    setReviewsLoading(true)
-    try {
-      const data = await getProductReviews(id)
-      setReviews(data.reviews || [])
-    } catch (err) {
-      console.error('Failed to load reviews:', err)
-    }
-    setReviewsLoading(false)
-  }
-
-  const handleAddToCart = async () => {
+  async function purchase(action) {
     if (!token) {
       navigate('/login')
       return
     }
-
+    setWorking(true)
+    setNotice('')
     try {
-      const res = await apiAddToCart(id, qty, token)
-      if (res.cart) {
-        alert(`Added ${qty} item(s) to cart`)
-        setQty(1)
+      const result = action === 'cart'
+        ? await apiAddToCart(id, quantity, token)
+        : await createOrder(id, quantity, 'pickup', null, token)
+      if (action === 'cart' && result.cart) {
+        setNotice('Added to your cart.')
+      } else if (action === 'buy' && result.order) {
+        navigate('/orders')
       } else {
-        alert(res.message || 'Failed to add to cart')
+        throw new Error(result.message || 'The request could not be completed.')
       }
-    } catch (err) {
-      alert('Error adding to cart')
+    } catch (requestError) {
+      setNotice(requestError.message || 'The request could not be completed.')
+    } finally {
+      setWorking(false)
     }
   }
 
-  const handleBuyNow = async () => {
-    if (!token) {
-      navigate('/login')
-      return
-    }
+  if (loading) return <div className="page-shell"><div className="dashboard-loading">Loading product details…</div></div>
+  if (error || !product) return <div className="page-shell"><div className="catalog-state" role="alert">{error || 'Product not found.'}<p><Link className="btn-secondary" to="/market">Back to marketplace</Link></p></div></div>
 
-    try {
-      const res = await createOrder(id, qty, 'pickup', null, token)
-      if (res.order) {
-        alert('Order created successfully!')
-        navigate(`/orders`)
-      } else {
-        alert(res.message || 'Order failed')
-      }
-    } catch (err) {
-      alert('Error creating order')
-    }
-  }
-
-  if (loading) return <p className="text-center py-8">Loading product...</p>
-  if (error) return <p className="text-center text-red-600 py-8">{error}</p>
-  if (!product) return <p className="text-center py-8">Product not found</p>
-
-  const avgRating = reviews.length > 0 
-    ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1)
-    : 'No ratings'
+  const currency = getProductCurrency(product)
+  const location = locationLabel(product.location)
+  const available = Number(product.quantity) > 0 && !product.isSoldOut
+  const averageRating = reviews.length
+    ? (reviews.reduce((sum, review) => sum + Number(review.rating || 0), 0) / reviews.length).toFixed(1)
+    : null
 
   return (
-    <div className="max-w-6xl mx-auto py-8 px-4">
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-12">
-        {/* Product Image */}
-        <div className="md:col-span-1">
-          <div className="bg-gray-200 h-96 rounded-lg flex items-center justify-center sticky top-4">
-            <span className="text-8xl">
-              {product.category === 'Vegetables' && '🥬'}
-              {product.category === 'Fruits' && '🍎'}
-              {product.category === 'Grains' && '🌾'}
-              {product.category === 'Dairy' && '🥛'}
-              {product.category === 'Meat' && '🍖'}
-              {product.category === 'Spices' && '🌶️'}
-              {!product.category && '📦'}
-            </span>
-          </div>
+    <div className="page-shell">
+      <Link to="/market" className="mb-5 inline-flex font-semibold text-green-800 hover:underline">← Marketplace</Link>
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(360px,.9fr)]">
+        <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
+          {product.images?.[0]
+            ? <img src={product.images[0]} alt={product.title} className="aspect-[1.2] w-full object-cover" />
+            : <div className="product-card-placeholder aspect-[1.2] text-5xl">OFM</div>}
+          {product.images?.length > 1 && <div className="grid grid-cols-4 gap-2 p-3">{product.images.slice(1, 5).map((image, index) => <img key={`${image}-${index}`} src={image} alt={`${product.title} view ${index + 2}`} className="aspect-square w-full rounded-lg object-cover" />)}</div>}
         </div>
 
-        {/* Product Info */}
-        <div className="md:col-span-2">
-          <div className="mb-4">
-            <span className="text-sm bg-green-100 text-green-800 px-3 py-1 rounded-full">
-              {product.category}
-            </span>
+        <section>
+          <div className="section-kicker">{product.category || 'Farm produce'}</div>
+          <h1 className="display-heading mt-2 text-4xl text-gray-900 sm:text-5xl">{product.title}</h1>
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-gray-600">
+            {averageRating && <span><strong className="text-amber-700">★ {averageRating}</strong> · {reviews.length} reviews</span>}
+            <span>{location || 'Location not listed'}</span>
           </div>
+          <p className="mt-6 whitespace-pre-line leading-7 text-gray-700">{product.description || 'The seller has not added a description yet.'}</p>
 
-          <h1 className="text-4xl font-bold mb-4">{product.title}</h1>
-
-          {/* Rating */}
-          <div className="flex items-center gap-2 mb-4">
-            <span className="text-2xl font-bold text-yellow-500">★</span>
-            <span className="text-lg font-semibold">{avgRating}</span>
-            <span className="text-gray-600">({reviews.length} reviews)</span>
-          </div>
-
-          <p className="text-gray-700 text-lg mb-6">{product.description}</p>
-
-          {/* Seller Info */}
-          {product.seller && (
-            <div className="bg-gray-50 p-4 rounded-lg mb-6">
-              <p className="text-sm text-gray-600">Sold by</p>
-              <p className="text-lg font-semibold">{product.seller.name}</p>
-              <p className="text-sm text-gray-600">Role: {product.seller.role}</p>
-            </div>
-          )}
-
-          {/* Price and Purchase */}
-          <div className="bg-white border-2 border-gray-200 p-6 rounded-lg">
-            <div className="mb-6">
-              <p className="text-sm text-gray-600 mb-2">Price per {product.unit || 'unit'}</p>
-              <p className="text-4xl font-bold text-green-600">₦{product.price}</p>
-            </div>
-
-            <div className="mb-6">
-              <p className="text-sm text-gray-600 mb-2">Available Stock</p>
-              <p className="text-xl font-semibold">
-                {product.quantity} {product.unit || 'units'}
-              </p>
-              {product.quantity <= 5 && product.quantity > 0 && (
-                <p className="text-sm text-orange-600 mt-2">⚠️ Only {product.quantity} left!</p>
-              )}
-              {product.quantity === 0 && (
-                <p className="text-sm text-red-600 mt-2">Out of stock</p>
-              )}
-            </div>
-
-            {/* Quantity Selector */}
-            <div className="mb-6">
-              <label className="block text-sm font-semibold mb-2">Quantity</label>
-              <div className="flex items-center gap-3">
-                <button
-                  onClick={() => setQty(Math.max(1, qty - 1))}
-                  className="px-3 py-2 bg-gray-200 hover:bg-gray-300 rounded-lg"
-                >
-                  −
-                </button>
-                <input
-                  type="number"
-                  min="1"
-                  max={product.quantity}
-                  value={qty}
-                  onChange={(e) => setQty(Math.max(1, parseInt(e.target.value) || 1))}
-                  className="w-20 text-center border rounded-lg px-3 py-2"
-                />
-                <button
-                  onClick={() => setQty(Math.min(product.quantity, qty + 1))}
-                  className="px-3 py-2 bg-gray-200 hover:bg-gray-300 rounded-lg"
-                >
-                  +
-                </button>
+          <div className="surface-card mt-7 p-5 sm:p-7">
+            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-gray-100 pb-5">
+              <div>
+                <p className="text-sm text-gray-500">Price per {product.unit || 'unit'}</p>
+                <p className="mt-1 text-3xl font-extrabold text-green-900">{formatCurrency(product.price, currency)}</p>
+                <p className="mt-1 text-xs font-bold tracking-wider text-gray-500">{currency} · seller’s original listing currency</p>
               </div>
+              <span className={`status-pill${available ? '' : ' danger'}`}>{available ? `${product.quantity} ${product.unit || 'units'} available` : 'Out of stock'}</span>
             </div>
 
-            {/* Action Buttons */}
-            <div className="space-y-3">
-              <button
-                onClick={handleAddToCart}
-                disabled={product.quantity === 0}
-                className="w-full bg-yellow-500 hover:bg-yellow-600 disabled:bg-gray-300 text-white font-semibold py-3 rounded-lg transition"
-              >
-                🛒 Add to Cart
-              </button>
-              <button
-                onClick={handleBuyNow}
-                disabled={product.quantity === 0}
-                className="w-full bg-green-600 hover:bg-green-700 disabled:bg-gray-300 text-white font-semibold py-3 rounded-lg transition"
-              >
-                💳 Buy Now
-              </button>
-            </div>
+            {product.seller && <div className="border-b border-gray-100 py-5">
+              <p className="text-xs font-bold uppercase tracking-wider text-gray-500">Listed by</p>
+              <p className="mt-1 font-bold text-gray-900">{product.seller.name || 'OFM seller'}</p>
+              <p className="text-sm capitalize text-gray-600">{product.seller.role || 'Seller'}{product.seller.location?.town ? ` · ${product.seller.location.town}` : ''}</p>
+            </div>}
 
-            {!token && (
-              <p className="text-sm text-blue-600 mt-4 text-center">
-                <a href="/login" className="underline">Log in</a> to purchase
-              </p>
-            )}
+            {notice && <p role="status" className="mt-4 rounded-lg bg-green-50 p-3 text-sm text-green-900">{notice}</p>}
+            <label className="field-label mt-5">Quantity
+              <input
+                className="form-control max-w-36"
+                type="number"
+                min={product.minQuantity || 1}
+                max={product.quantity}
+                value={quantity}
+                onChange={event => setQuantity(Math.max(1, Number(event.target.value) || 1))}
+                disabled={!available}
+              />
+            </label>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <button type="button" className="btn-primary" disabled={!available || working} onClick={() => purchase('cart')}>{working ? 'Working…' : 'Add to cart'}</button>
+              <button type="button" className="btn-secondary" disabled={!available || working} onClick={() => purchase('buy')}>Buy now</button>
+            </div>
+            {!token && <p className="mt-4 text-center text-sm text-gray-600"><Link to="/login" className="font-bold text-green-800">Sign in</Link> or <Link to="/register" className="font-bold text-green-800">create an account</Link> to order.</p>}
           </div>
-        </div>
+        </section>
       </div>
 
-      {/* Reviews Section */}
-      <div className="border-t pt-8">
-        <h2 className="text-3xl font-bold mb-6">Customer Reviews</h2>
-        
-        {reviewsLoading ? (
-          <p className="text-gray-500">Loading reviews...</p>
-        ) : reviews.length > 0 ? (
-          <div className="space-y-4">
-            {reviews.map((review) => (
-              <div key={review._id} className="bg-gray-50 p-4 rounded-lg">
-                <div className="flex justify-between items-start mb-2">
-                  <div>
-                    <p className="font-semibold">{review.reviewer?.name || 'Anonymous'}</p>
-                    <p className="text-sm text-gray-600">{new Date(review.createdAt).toLocaleDateString()}</p>
-                  </div>
-                  <div className="flex gap-1">
-                    {Array.from({ length: 5 }).map((_, i) => (
-                      <span key={i} className={i < review.rating ? 'text-yellow-500' : 'text-gray-300'}>
-                        ★
-                      </span>
-                    ))}
-                  </div>
-                </div>
-                <p className="text-gray-700">{review.comment}</p>
-              </div>
-            ))}
+      <section className="mt-12 border-t border-gray-200 pt-8">
+        <p className="section-kicker">Buyer feedback</p>
+        <h2 className="display-heading mb-5 text-3xl">Product reviews</h2>
+        {reviewsLoading ? <p className="text-gray-500">Loading reviews…</p> : reviews.length ? (
+          <div className="grid gap-4 md:grid-cols-2">
+            {reviews.map(review => <article key={review._id} className="surface-card p-5">
+              <div className="flex justify-between gap-4"><strong>{review.reviewer?.name || 'OFM buyer'}</strong><span className="text-amber-700">{'★'.repeat(Math.max(0, Math.min(5, Number(review.rating) || 0)))}</span></div>
+              <p className="mt-2 text-gray-700">{review.comment}</p>
+              <time className="mt-3 block text-xs text-gray-500">{new Date(review.createdAt).toLocaleDateString()}</time>
+            </article>)}
           </div>
-        ) : (
-          <p className="text-gray-500">No reviews yet. Be the first to review!</p>
-        )}
-      </div>
+        ) : <p className="text-gray-600">No reviews yet.</p>}
+      </section>
     </div>
   )
 }

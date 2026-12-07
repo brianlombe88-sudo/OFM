@@ -1,0 +1,77 @@
+import React, { useEffect, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { getOrder } from '../api'
+import { formatCurrency } from '../utils/currency'
+
+export default function OrderDetailView() {
+  const { id } = useParams()
+  const navigate = useNavigate()
+  const token = localStorage.getItem('fm_token')
+  const [order, setOrder] = useState(null)
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    if (!token) {
+      navigate('/login')
+      return
+    }
+    let active = true
+    getOrder(id, token).then(result => {
+      if (result.message) throw new Error(result.message)
+      if (active) setOrder(result.order)
+    }).catch(requestError => {
+      if (active) setError(requestError.message || 'Order details could not be loaded.')
+    }).finally(() => {
+      if (active) setLoading(false)
+    })
+    return () => { active = false }
+  }, [id, token, navigate])
+
+  if (loading) return <div className="page-shell"><div className="dashboard-loading">Loading order details…</div></div>
+  if (error || !order) return <div className="page-shell"><div role="alert" className="catalog-state">{error || 'Order not found.'}<p><Link to="/orders" className="btn-secondary">Back to orders</Link></p></div></div>
+
+  const currency = order.currency || order.product?.currency
+
+  return (
+    <div className="page-shell">
+      <Link to="/orders" className="mb-5 inline-flex font-semibold text-green-800 hover:underline">← Orders</Link>
+      <header className="mb-6">
+        <p className="section-kicker">Order details</p>
+        <h1 className="display-heading text-4xl">Order #{String(order._id).slice(-8).toUpperCase()}</h1>
+        <p className="mt-2 text-gray-600">{order.createdAt ? new Date(order.createdAt).toLocaleString() : ''}</p>
+      </header>
+      <div className="grid gap-5 lg:grid-cols-[1.2fr_.8fr]">
+        <section className="dashboard-panel">
+          <div className="flex items-start justify-between gap-3"><div><p className="section-kicker">Produce</p><h2>{order.product?.title || 'Farm order'}</h2></div><span className="status-pill">{order.status}</span></div>
+          {order.product?.images?.[0] && <img src={order.product.images[0]} alt={order.product.title || ''} className="mb-5 aspect-[1.8] w-full rounded-xl object-cover" />}
+          <dl className="grid gap-4 sm:grid-cols-2">
+            <Info label="Quantity" value={`${order.quantity} ${order.product?.unit || 'units'}`} />
+            <Info label="Seller" value={order.seller?.name || '—'} />
+            <Info label="Delivery method" value={order.deliveryMethod || 'pickup'} />
+            <Info label="Currency" value={currency || 'NGN'} />
+          </dl>
+          {order.deliveryAddress && <div className="mt-5 border-t pt-4"><p className="text-sm text-gray-500">Delivery address</p><p className="font-semibold">{order.deliveryAddress}</p></div>}
+        </section>
+        <section className="dashboard-panel">
+          <p className="section-kicker">Original listing currency · {currency || 'NGN'}</p><h2>Payment summary</h2>
+          <div className="space-y-3 text-sm">
+            <Amount label="Item subtotal" value={order.subtotal} currency={currency} />
+            <Amount label="Platform fee" value={order.platformFee} currency={currency} />
+            <Amount label="Delivery" value={order.deliveryFee} currency={currency} />
+            <Amount label="Total" value={order.totalAmount} currency={currency} strong />
+          </div>
+          <p className="mt-5 text-xs leading-5 text-gray-500">This order is displayed in its original listing currency. No exchange conversion is applied.</p>
+        </section>
+      </div>
+    </div>
+  )
+}
+
+function Info({ label, value }) {
+  return <div><dt className="text-sm text-gray-500">{label}</dt><dd className="mt-1 font-semibold text-gray-900">{value}</dd></div>
+}
+
+function Amount({ label, value, currency, strong = false }) {
+  return <div className={`flex justify-between gap-3 ${strong ? 'border-t pt-3 text-base font-bold text-green-900' : ''}`}><span>{label}</span><span>{formatCurrency(value, currency)}</span></div>
+}

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { getOrders } from '../api'
+import { formatCurrency } from '../utils/currency'
 
 export default function Orders() {
   const navigate = useNavigate()
@@ -74,7 +75,7 @@ export default function Orders() {
   if (!token) return <p className="text-center py-8">Please log in to view orders</p>
 
   return (
-    <div className="max-w-6xl mx-auto py-8 px-4">
+    <div className="page-shell">
       <h1 className="text-4xl font-bold mb-8">📋 My Orders</h1>
 
       {/* Filter Tabs */}
@@ -150,7 +151,7 @@ export default function Orders() {
                 <div className="flex-1">
                   <h3 className="font-bold text-lg">{order.product?.title}</h3>
                   <p className="text-gray-600 text-sm">
-                    Quantity: {order.quantity} × ₦{order.productPrice} = ₦{order.quantity * order.productPrice}
+                    Quantity: {order.quantity} × {formatCurrency(order.productPrice, order.currency || order.product?.currency)} = {formatCurrency(order.quantity * order.productPrice, order.currency || order.product?.currency)}
                   </p>
                   {filterRole === 'buyer' && order.seller && (
                     <p className="text-gray-600 text-sm mt-1">Seller: {order.seller.name}</p>
@@ -165,19 +166,19 @@ export default function Orders() {
               <div className="bg-gray-50 p-4 rounded-lg mb-4 grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
                 <div>
                   <p className="text-gray-600">Subtotal</p>
-                  <p className="font-bold">₦{order.subtotal}</p>
+                  <p className="font-bold">{formatCurrency(order.subtotal, order.currency || order.product?.currency)}</p>
                 </div>
                 <div>
                   <p className="text-gray-600">Platform Fee</p>
-                  <p className="font-bold">₦{order.platformFee}</p>
+                  <p className="font-bold">{formatCurrency(order.platformFee, order.currency || order.product?.currency)}</p>
                 </div>
                 <div>
                   <p className="text-gray-600">Delivery</p>
-                  <p className="font-bold">₦{order.deliveryFee || 0}</p>
+                  <p className="font-bold">{formatCurrency(order.deliveryFee || 0, order.currency || order.product?.currency)}</p>
                 </div>
                 <div>
                   <p className="text-gray-600">Total</p>
-                  <p className="font-bold text-lg text-green-600">₦{order.totalAmount}</p>
+                  <p className="font-bold text-lg text-green-600">{formatCurrency(order.totalAmount, order.currency || order.product?.currency)}</p>
                 </div>
               </div>
 

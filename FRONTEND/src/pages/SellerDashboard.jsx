@@ -5,15 +5,18 @@ import {
   deleteProduct,
   getMyProducts,
   getOrders,
+  updateProfile,
   updateOrderStatus,
   updateProduct
 } from '../api'
+import CurrencySelect from '../components/CurrencySelect'
+import { DEFAULT_SELLER_CURRENCY, formatCurrency, groupAmountsByCurrency, getProductCurrency } from '../utils/currency'
 
 const CATEGORIES = ['Grains', 'Vegetables', 'Fruits', 'Tubers', 'Livestock', 'Poultry', 'Eggs', 'Dairy', 'Other']
 const UNITS = ['kg', 'bag', 'crate', 'piece', 'bunch', 'litre', 'tonne']
 const ORDER_STATUSES = ['pending', 'paid', 'processing', 'ready', 'shipped', 'delivered', 'cancelled']
 const EMPTY_PRODUCT = {
-  title: '', description: '', category: 'Vegetables', price: '', unit: 'kg', quantity: '', minQuantity: 1,
+  title: '', description: '', category: 'Vegetables', price: '', currency: DEFAULT_SELLER_CURRENCY, unit: 'kg', quantity: '', minQuantity: 1,
   images: [], location: { province: '', district: '', town: '' }
 }
 
@@ -23,10 +26,6 @@ function getStoredUser() {
   } catch {
     return null
   }
-}
-
-function formatMoney(value) {
-  return `₦${Number(value || 0).toLocaleString('en-NG', { maximumFractionDigits: 2 })}`
 }
 
 async function compressImage(file) {
@@ -55,6 +54,8 @@ export default function SellerDashboard() {
   const navigate = useNavigate()
   const token = localStorage.getItem('fm_token')
   const user = useMemo(() => getStoredUser(), [])
+  const [accountCurrency, setAccountCurrency] = useState(user?.defaultCurrency || DEFAULT_SELLER_CURRENCY)
+  const [currencySaving, setCurrencySaving] = useState(false)
   const [orders, setOrders] = useState([])
   const [products, setProducts] = useState([])
   const [loading, setLoading] = useState(true)
@@ -99,7 +100,11 @@ export default function SellerDashboard() {
     return {
       totalOrders: orders.length,
       pendingOrders: orders.filter(order => ['pending', 'paid', 'processing', 'ready'].includes(order.status)).length,
-      revenue: delivered.reduce((sum, order) => sum + Number(order.subtotal || 0), 0),
+      revenue: groupAmountsByCurrency(
+        delivered,
+        order => order.subtotal,
+        order => order.currency || order.product?.currency
+      ),
       activeListings: products.filter(product => Number(product.quantity) > 0 && !product.isSoldOut).length
     }
   }, [orders, products])
@@ -118,14 +123,15 @@ export default function SellerDashboard() {
         province: user?.location?.province || '',
         district: user?.location?.district || '',
         town: user?.location?.town || ''
-      }
+      },
+      currency: accountCurrency
     })
     setNotice('')
   }
 
   function openEditProduct(product) {
     setEditingId(product._id)
-    setForm({ ...EMPTY_PRODUCT, ...product, price: String(product.price ?? ''), quantity: String(product.quantity ?? ''), images: product.images || [], location: { ...EMPTY_PRODUCT.location, ...(product.location || {}) } })
+    setForm({ ...EMPTY_PRODUCT, ...product, currency: product.currency || 'NGN', price: String(product.price ?? ''), quantity: String(product.quantity ?? ''), images: product.images || [], location: { ...EMPTY_PRODUCT.location, ...(product.location || {}) } })
     setNotice('')
   }
 
@@ -169,6 +175,7 @@ export default function SellerDashboard() {
       description: form.description,
       category: form.category,
       price: Number(form.price),
+      currency: form.currency || accountCurrency,
       unit: form.unit,
       quantity: Number(form.quantity),
       minQuantity: Number(form.minQuantity) || 1,
@@ -176,6 +183,7 @@ export default function SellerDashboard() {
       location: form.location,
       isSoldOut: Number(form.quantity) <= 0
     }
+
     try {
       const result = editingId
         ? await updateProduct(editingId, payload, token)
@@ -188,6 +196,22 @@ export default function SellerDashboard() {
       setNotice(error.message || 'Could not save this product.')
     } finally {
       setSaving(false)
+    }
+  }
+
+  async function saveCurrencyPreference(event) {
+    event.preventDefault()
+    setCurrencySaving(true)
+    setNotice('')
+    try {
+      const result = await updateProfile({ defaultCurrency: accountCurrency }, token)
+      if (!result.user) throw new Error(result.message || 'Could not save your currency preference.')
+      localStorage.setItem('fm_user', JSON.stringify({ ...user, ...result.user }))
+      setNotice(`Default listing currency saved as ${accountCurrency}.`)
+    } catch (error) {
+      setNotice(error.message || 'Could not save your currency preference.')
+    } finally {
+      setCurrencySaving(false)
     }
   }
 
@@ -223,8 +247,8 @@ export default function SellerDashboard() {
   if (!user || !['farmer', 'marketeer', 'admin'].includes(user.role)) return null
 
   return (
-    <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6">
-      <header className="flex flex-col justify-between gap-5 rounded-3xl bg-gradient-to-br from-green-900 via-green-800 to-emerald-700 p-6 text-white shadow-lg sm:flex-row sm:items-center sm:p-9">
+    <div className="dashboard-shell space-y-8">
+      <header className="dashboard-hero">
         <div>
           <p className="mb-2 text-sm font-semibold uppercase tracking-[0.18em] text-green-200">Our Farm Market · Seller space</p>
           <h1 className="text-3xl font-extrabold sm:text-4xl">Good day, {user.name?.split(' ')[0] || 'farmer'} 👋</h1>
@@ -239,8 +263,20 @@ export default function SellerDashboard() {
       <section aria-label="Sales overview" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label="Orders received" value={stats.totalOrders} detail={`${stats.pendingOrders} need attention`} icon="📦" />
         <StatCard label="Active listings" value={stats.activeListings} detail={`${products.length} products total`} icon="🌱" />
-        <StatCard label="Delivered sales" value={formatMoney(stats.revenue)} detail="Subtotal on delivered orders" icon="💰" />
+        <StatCard label="Delivered sales" value={stats.revenue.length ? stats.revenue.map(item => formatCurrency(item.amount, item.currency)).join(' · ') : formatCurrency(0, accountCurrency)} detail="Grouped by original listing currency" icon="💰" />
         <StatCard label="Seller rating" value={Number(user.rating || 0).toFixed(1)} detail="Average buyer rating" icon="⭐" />
+      </section>
+
+      <section className="dashboard-panel flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <p className="section-kicker">Account preference</p>
+          <h2 className="!mb-1">Default listing currency</h2>
+          <p className="text-sm text-gray-600">New listings start in this currency. Existing listings keep their own currency.</p>
+        </div>
+        <form className="flex w-full flex-col gap-2 sm:w-auto sm:min-w-72 sm:flex-row" onSubmit={saveCurrencyPreference}>
+          <CurrencySelect value={accountCurrency} onChange={event => setAccountCurrency(event.target.value)} />
+          <button type="submit" className="btn-primary shrink-0" disabled={currencySaving}>{currencySaving ? 'Saving…' : 'Save preference'}</button>
+        </form>
       </section>
 
       {editingId !== null || form !== EMPTY_PRODUCT ? (
@@ -253,7 +289,8 @@ export default function SellerDashboard() {
             <label className="text-sm font-semibold text-gray-700 sm:col-span-2">Product name<input name="title" value={form.title} onChange={updateField} required maxLength="100" placeholder="e.g. Fresh tomatoes" className="mt-1" /></label>
             <label className="text-sm font-semibold text-gray-700">Category<select name="category" value={form.category} onChange={updateField} className="mt-1">{CATEGORIES.map(category => <option key={category} value={category}>{category}</option>)}</select></label>
             <label className="text-sm font-semibold text-gray-700">Unit sold by<select name="unit" value={form.unit} onChange={updateField} className="mt-1">{UNITS.map(unit => <option key={unit} value={unit}>{unit}</option>)}</select></label>
-            <label className="text-sm font-semibold text-gray-700">Price per {form.unit || 'unit'} (₦)<input name="price" type="number" min="0" step="0.01" value={form.price} onChange={updateField} required className="mt-1" /></label>
+            <label className="text-sm font-semibold text-gray-700">Price per {form.unit || 'unit'}<input name="price" type="number" min="0" step="0.01" value={form.price} onChange={updateField} required className="mt-1" /></label>
+            <label className="text-sm font-semibold text-gray-700">Listing currency<CurrencySelect value={form.currency || accountCurrency} onChange={updateField} className="form-control mt-1" /></label>
             <label className="text-sm font-semibold text-gray-700">Available quantity ({form.unit || 'unit'})<input name="quantity" type="number" min="0" step="0.01" value={form.quantity} onChange={updateField} required className="mt-1" /></label>
             <label className="text-sm font-semibold text-gray-700">Minimum order quantity<input name="minQuantity" type="number" min="1" step="1" value={form.minQuantity} onChange={updateField} className="mt-1" /></label>
             <label className="text-sm font-semibold text-gray-700">Province<input name="location.province" value={form.location?.province || ''} onChange={updateField} className="mt-1" placeholder="Province" /></label>
@@ -279,13 +316,13 @@ export default function SellerDashboard() {
         </div>
         {loading ? <p className="py-8 text-center text-gray-500">Loading your products…</p> : filteredProducts.length === 0 ? <div className="rounded-xl bg-green-50 px-5 py-10 text-center"><p className="text-lg font-bold text-gray-800">{products.length ? 'No products match your search.' : 'Your market stall is ready.'}</p><p className="mt-1 text-sm text-gray-600">{products.length ? 'Try another name or category.' : 'Add your first product to start receiving orders.'}</p>{!products.length && <button type="button" onClick={openNewProduct} className="mt-4 rounded-lg !bg-green-700 px-4 font-bold">Add your first product</button>}</div> : <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{filteredProducts.map(product => <article key={product._id} className="overflow-hidden rounded-xl border border-gray-200 bg-white">
           <div className="relative h-40 bg-green-50">{product.images?.[0] ? <img src={product.images[0]} alt={product.title} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-5xl">🌿</div>}<span className={`absolute left-3 top-3 rounded-full px-3 py-1 text-xs font-bold ${Number(product.quantity) > 0 ? 'bg-white text-green-800' : 'bg-red-100 text-red-800'}`}>{Number(product.quantity) > 0 ? 'In stock' : 'Sold out'}</span></div>
-          <div className="p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><h3 className="truncate text-lg font-bold text-gray-900">{product.title}</h3><p className="text-sm text-gray-500">{product.category || 'Other'} · {product.location?.district || product.location?.province || 'Location not set'}</p></div><p className="shrink-0 font-extrabold text-green-800">{formatMoney(product.price)}<span className="text-xs font-medium text-gray-500">/{product.unit || 'unit'}</span></p></div><p className="mt-3 text-sm text-gray-600">Available: <strong>{product.quantity} {product.unit || 'units'}</strong></p><div className="mt-4 flex gap-2 border-t pt-3"><button type="button" onClick={() => openEditProduct(product)} className="flex-1 !bg-green-50 font-bold !text-green-800 hover:!bg-green-100">Edit listing</button><Link to={`/product/${product._id}`} className="rounded px-3 py-2 text-center text-sm font-semibold text-gray-700 hover:bg-gray-100">View</Link><button type="button" onClick={() => removeProduct(product)} className="!bg-transparent !px-2 text-sm font-semibold !text-red-700 hover:!bg-red-50">Delete</button></div></div>
+          <div className="p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><h3 className="truncate text-lg font-bold text-gray-900">{product.title}</h3><p className="text-sm text-gray-500">{product.category || 'Other'} · {product.location?.district || product.location?.province || 'Location not set'}</p></div><p className="shrink-0 text-right font-extrabold text-green-800">{formatCurrency(product.price, getProductCurrency(product))}<span className="block text-xs font-medium text-gray-500">per {product.unit || 'unit'}</span></p></div><p className="mt-3 text-sm text-gray-600">Available: <strong>{product.quantity} {product.unit || 'units'}</strong></p><div className="mt-4 flex gap-2 border-t pt-3"><button type="button" onClick={() => openEditProduct(product)} className="flex-1 !bg-green-50 font-bold !text-green-800 hover:!bg-green-100">Edit listing</button><Link to={`/product/${product._id}`} className="rounded px-3 py-2 text-center text-sm font-semibold text-gray-700 hover:bg-gray-100">View</Link><button type="button" onClick={() => removeProduct(product)} className="!bg-transparent !px-2 text-sm font-semibold !text-red-700 hover:!bg-red-50">Delete</button></div></div>
         </article>)}</div>}
       </section>
 
       <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm sm:p-7">
         <div className="mb-5 flex flex-col justify-between gap-2 sm:flex-row sm:items-end"><div><p className="text-xs font-bold uppercase tracking-widest text-green-700">Keep business moving</p><h2 className="mt-1 text-2xl font-bold text-gray-900">Recent orders</h2></div><Link to="/orders?role=seller" className="font-semibold text-green-800 hover:underline">All sales →</Link></div>
-        {loading ? <p className="py-8 text-center text-gray-500">Loading your orders…</p> : orders.length === 0 ? <div className="rounded-xl bg-gray-50 px-5 py-10 text-center"><p className="font-bold text-gray-800">No orders just yet</p><p className="mt-1 text-sm text-gray-600">Orders from buyers will appear here.</p></div> : <div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-sm"><thead><tr className="border-b text-xs uppercase tracking-wide text-gray-500"><th className="px-3 py-3">Order</th><th className="px-3 py-3">Product</th><th className="px-3 py-3">Buyer</th><th className="px-3 py-3">Sale</th><th className="px-3 py-3">Date</th><th className="px-3 py-3">Status</th></tr></thead><tbody>{orders.slice(0, 8).map(order => <tr key={order._id} className="border-b last:border-0 hover:bg-gray-50"><td className="px-3 py-4 font-mono font-bold">#{order._id.slice(-6).toUpperCase()}</td><td className="px-3 py-4 font-semibold">{order.product?.title || 'Farm product'}<div className="font-normal text-gray-500">{order.quantity} {order.product?.unit || 'units'}</div></td><td className="px-3 py-4">{order.buyer?.name || 'Buyer'}</td><td className="px-3 py-4 font-bold">{formatMoney(order.subtotal || order.totalAmount)}</td><td className="px-3 py-4 text-gray-600">{order.createdAt ? new Date(order.createdAt).toLocaleDateString() : '—'}</td><td className="px-3 py-4"><select aria-label={`Update status for order ${order._id.slice(-6)}`} value={order.status} onChange={event => changeOrderStatus(order, event.target.value)} className="!mt-0 !w-auto min-w-32 rounded-full border-green-200 bg-green-50 py-1 text-xs font-bold capitalize text-green-900">{ORDER_STATUSES.map(status => <option key={status} value={status}>{status}</option>)}</select></td></tr>)}</tbody></table></div>}
+        {loading ? <p className="py-8 text-center text-gray-500">Loading your orders…</p> : orders.length === 0 ? <div className="rounded-xl bg-gray-50 px-5 py-10 text-center"><p className="font-bold text-gray-800">No orders just yet</p><p className="mt-1 text-sm text-gray-600">Orders from buyers will appear here.</p></div> : <div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-sm"><thead><tr className="border-b text-xs uppercase tracking-wide text-gray-500"><th className="px-3 py-3">Order</th><th className="px-3 py-3">Product</th><th className="px-3 py-3">Buyer</th><th className="px-3 py-3">Sale</th><th className="px-3 py-3">Date</th><th className="px-3 py-3">Status</th></tr></thead><tbody>{orders.slice(0, 8).map(order => <tr key={order._id} className="border-b last:border-0 hover:bg-gray-50"><td className="px-3 py-4 font-mono font-bold">#{order._id.slice(-6).toUpperCase()}</td><td className="px-3 py-4 font-semibold">{order.product?.title || 'Farm product'}<div className="font-normal text-gray-500">{order.quantity} {order.product?.unit || 'units'}</div></td><td className="px-3 py-4">{order.buyer?.name || 'Buyer'}</td><td className="px-3 py-4 font-bold">{formatCurrency(order.subtotal || order.totalAmount, order.currency || order.product?.currency)}</td><td className="px-3 py-4 text-gray-600">{order.createdAt ? new Date(order.createdAt).toLocaleDateString() : '—'}</td><td className="px-3 py-4"><select aria-label={`Update status for order ${order._id.slice(-6)}`} value={order.status} onChange={event => changeOrderStatus(order, event.target.value)} className="!mt-0 !w-auto min-w-32 rounded-full border-green-200 bg-green-50 py-1 text-xs font-bold capitalize text-green-900">{ORDER_STATUSES.map(status => <option key={status} value={status}>{status}</option>)}</select></td></tr>)}</tbody></table></div>}
       </section>
       <footer className="flex flex-col items-start justify-between gap-3 rounded-2xl bg-amber-50 p-5 text-sm text-amber-950 sm:flex-row sm:items-center"><p><strong>Growing tip:</strong> Clear photos and up-to-date stock help buyers order with confidence.</p><span className="font-semibold">Account: {user.role}</span></footer>
     </div>

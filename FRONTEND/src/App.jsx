@@ -6,6 +6,7 @@ import ProductDetails from './pages/ProductDetails'
 import AddProduct from './pages/AddProduct'
 import Cart from './pages/Cart'
 import Orders from './pages/Orders'
+import OrderDetailView from './pages/OrderDetailView'
 import SellerDashboard from './pages/SellerDashboard'
 import BuyerDashboard from './pages/BuyerDashboard'
 import TransporterDashboard from './pages/TransporterDashboard'
@@ -18,7 +19,7 @@ export default function App() {
   return (
     <div className="app">
       <Nav />
-      <main style={{ padding: 12 }}>
+      <main>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/market" element={<Marketplace />} />
@@ -26,6 +27,7 @@ export default function App() {
           <Route path="/add-product" element={<AddProduct />} />
           <Route path="/cart" element={<Cart />} />
           <Route path="/orders" element={<Orders />} />
+          <Route path="/order/:id" element={<OrderDetailView />} />
           <Route path="/seller-dashboard" element={<SellerDashboard />} />
           <Route path="/buyer-dashboard" element={<BuyerDashboard />} />
           <Route path="/transporter-dashboard" element={<TransporterDashboard />} />

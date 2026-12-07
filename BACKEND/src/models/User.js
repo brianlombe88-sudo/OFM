@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
+const { SUPPORTED_CURRENCIES, DEFAULT_CURRENCY } = require('../constants/currencies');
 
 const UserSchema = new mongoose.Schema({
   name: { type: String, required: true },
@@ -11,6 +12,7 @@ const UserSchema = new mongoose.Schema({
     enum: ['buyer', 'farmer', 'marketeer', 'transporter', 'admin'],
     default: 'buyer' 
   },
+  defaultCurrency: { type: String, enum: SUPPORTED_CURRENCIES, default: DEFAULT_CURRENCY },
   location: {
     province: String,
     district: String,

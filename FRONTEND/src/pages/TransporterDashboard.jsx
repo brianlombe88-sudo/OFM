@@ -1,167 +1,138 @@
-import React, { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import React, { useCallback, useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { acceptDelivery, getAvailableDeliveryJobs, getMyDeliveries, updateDeliveryStatus } from '../api'
 
-const loadBoard = [
-  { route: 'Kano → Kaduna', cargo: '500kg maize', earnings: '₦82,000', deadline: 'Today', loadFactor: '74%' },
-  { route: 'Jos → Abuja', cargo: '300 crates eggs', earnings: '₦56,000', deadline: 'Tomorrow', loadFactor: '61%' },
-  { route: 'Ilorin → Lagos', cargo: '20 bags cassava', earnings: '₦68,000', deadline: 'Fri', loadFactor: '68%' }
-]
+const nextStatus = { accepted: 'pickedup', pickedup: 'intransit', intransit: 'delivered' }
+const actionLabel = { accepted: 'Mark picked up', pickedup: 'Mark in transit', intransit: 'Complete delivery' }
 
-const routeOpportunities = [
-  { title: 'Return load westbound', detail: 'Pickup near Ibadan after 3pm, 2 loads available', margin: '+₦24k' },
-  { title: 'Pickup consolidation', detail: 'Combine 3 farm deliveries with same route', margin: '+₦18k' },
-  { title: 'Route optimization', detail: 'Avoid empty leg by taking a 35km detour', margin: '+₦12k' }
-]
-
-const vehicleHealth = [
-  { name: 'Vehicle status', value: 'Operational' },
-  { name: 'Next service', value: '12 days' },
-  { name: 'Fuel efficiency', value: '11.8 km/l' }
-]
+function getUser() {
+  try {
+    return JSON.parse(localStorage.getItem('fm_user') || 'null')
+  } catch {
+    return null
+  }
+}
 
 export default function TransporterDashboard() {
   const navigate = useNavigate()
   const token = localStorage.getItem('fm_token')
-  const user = token ? JSON.parse(localStorage.getItem('fm_user') || '{}') : null
+  const [user] = useState(getUser)
+  const [jobs, setJobs] = useState([])
+  const [deliveries, setDeliveries] = useState([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [workingId, setWorkingId] = useState('')
+
+  const load = useCallback(async () => {
+    setError('')
+    try {
+      const [jobData, deliveryData] = await Promise.all([
+        getAvailableDeliveryJobs({ limit: 30 }),
+        getMyDeliveries(token)
+      ])
+      if (jobData.message || deliveryData.message) throw new Error(jobData.message || deliveryData.message)
+      setJobs(jobData.jobs || [])
+      setDeliveries(deliveryData.deliveries || [])
+    } catch (requestError) {
+      setError(requestError.message || 'Transport jobs could not be loaded.')
+    } finally {
+      setLoading(false)
+    }
+  }, [token])
 
   useEffect(() => {
     if (!token) {
       navigate('/login')
       return
     }
-    if (!user || user.role !== 'transporter') {
+    if (user?.role !== 'transporter') {
       navigate('/')
       return
     }
-    setLoading(false)
-  }, [navigate, token, user])
+    load()
+  }, [navigate, token, user, load])
 
-  const summary = useMemo(() => ({
-    activeLoads: 9,
-    routeEarnings: '₦481,000',
-    completedJobs: 36,
-    avgMargin: '28%'
-  }), [])
+  async function accept(job) {
+    setWorkingId(job._id)
+    setError('')
+    try {
+      const result = await acceptDelivery(job._id, token)
+      if (!result.job) throw new Error(result.message || 'Could not accept this delivery.')
+      await load()
+    } catch (requestError) {
+      setError(requestError.message || 'Could not accept this delivery.')
+    } finally {
+      setWorkingId('')
+    }
+  }
 
-  if (loading) return <p className="py-8 text-center text-gray-500">Loading transport dashboard…</p>
+  async function advance(delivery) {
+    const status = nextStatus[delivery.status]
+    if (!status) return
+    setWorkingId(delivery._id)
+    setError('')
+    try {
+      const result = await updateDeliveryStatus(delivery._id, status, token)
+      if (!result.job) throw new Error(result.message || 'Could not update delivery status.')
+      await load()
+    } catch (requestError) {
+      setError(requestError.message || 'Could not update delivery status.')
+    } finally {
+      setWorkingId('')
+    }
+  }
+
+  if (loading) return <div className="dashboard-shell"><div className="dashboard-loading">Loading your transport workspace…</div></div>
+
+  const active = deliveries.filter(delivery => ['accepted', 'pickedup', 'intransit'].includes(delivery.status))
+  const completed = deliveries.filter(delivery => delivery.status === 'delivered')
 
   return (
-    <div className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6">
-      <header className="rounded-3xl bg-gradient-to-br from-sky-900 via-blue-800 to-cyan-700 p-6 text-white shadow-lg">
-        <p className="text-xs font-bold uppercase tracking-[0.22em] text-sky-200">OFM Logistics Command</p>
-        <div className="mt-3 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
-          <div>
-            <h1 className="text-3xl font-extrabold sm:text-4xl">Load Board</h1>
-            <p className="mt-2 max-w-2xl text-sky-100">Find profitable loads, reduce empty trips, and keep every delivery on schedule.</p>
-          </div>
-          <button className="rounded-xl bg-cyan-300 px-5 py-3 font-bold text-sky-950 shadow hover:bg-cyan-200">Set availability</button>
-        </div>
+    <div className="dashboard-shell space-y-7">
+      <header className="dashboard-hero">
+        <div><p className="section-kicker !text-green-100">OFM logistics</p><h1>Delivery workspace</h1><p>Browse available delivery requests and manage jobs assigned to you.</p></div>
+        <Link to="/market" className="btn-secondary">Marketplace</Link>
       </header>
-
-      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Active loads" value={summary.activeLoads} detail="Matching your route" icon="🚚" />
-        <StatCard label="Route earnings" value={summary.routeEarnings} detail="This week" icon="💹" />
-        <StatCard label="Completed jobs" value={summary.completedJobs} detail="Successful deliveries" icon="✅" />
-        <StatCard label="Avg. margin" value={summary.avgMargin} detail="Net route profit" icon="📈" />
+      {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-red-800">{error} <button type="button" className="ml-2 underline" onClick={load}>Try again</button></div>}
+      <section className="grid gap-4 sm:grid-cols-3">
+        <Stat label="Available requests" value={jobs.length} detail="Open for a transporter" />
+        <Stat label="Active deliveries" value={active.length} detail="Assigned to your account" />
+        <Stat label="Completed deliveries" value={completed.length} detail="Marked delivered" />
       </section>
 
-      <section className="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
-        <div className="rounded-2xl border border-sky-100 bg-white p-6 shadow-sm">
-          <div className="mb-5 flex items-center justify-between">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-widest text-sky-700">Live matching</p>
-              <h2 className="mt-1 text-2xl font-bold text-slate-900">Available loads</h2>
+      <section className="dashboard-panel">
+        <p className="section-kicker">Open board</p><h2>Available delivery requests</h2>
+        {jobs.length ? <div className="grid gap-3 md:grid-cols-2">
+          {jobs.map(job => <article key={job._id} className="rounded-xl border border-gray-200 p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div><h3 className="font-bold text-gray-900">{job.pickup?.location || job.pickup?.address || 'Pickup location'}</h3><p className="mt-1 text-sm text-gray-600">To {job.dropoff?.location || job.dropoff?.address || 'delivery location'}</p></div>
+              <span className="status-pill">Requested</span>
             </div>
-            <span className="rounded-full bg-sky-100 px-3 py-1 text-xs font-bold text-sky-800">9 loads</span>
-          </div>
-          <div className="space-y-4">
-            {loadBoard.map((load) => (
-              <div key={load.route} className="rounded-xl border border-sky-100 bg-sky-50 p-4">
-                <div className="flex flex-col justify-between gap-3 sm:flex-row">
-                  <div>
-                    <div className="text-xl font-bold text-slate-900">{load.route}</div>
-                    <div className="text-sm text-slate-600">{load.cargo}</div>
-                  </div>
-                  <div className="text-right">
-                    <div className="text-xl font-extrabold text-sky-800">{load.earnings}</div>
-                    <div className="text-xs text-slate-500">Deadline: {load.deadline}</div>
-                  </div>
-                </div>
-                <div className="mt-4 flex items-center justify-between">
-                  <span className="rounded-full bg-white px-2 py-1 text-xs font-bold text-sky-800">Load match {load.loadFactor}</span>
-                  <button className="rounded-lg bg-sky-700 px-3 py-2 text-sm font-semibold text-white">Accept load</button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-sky-100 bg-white p-6 shadow-sm">
-          <p className="text-xs font-bold uppercase tracking-widest text-sky-700">Route strategy</p>
-          <h2 className="mt-1 text-2xl font-bold text-slate-900">Opportunity radar</h2>
-          <div className="mt-5 space-y-3">
-            {routeOpportunities.map((item) => (
-              <div key={item.title} className="rounded-xl border border-slate-200 p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <div className="font-bold text-slate-900">{item.title}</div>
-                    <div className="mt-1 text-sm text-slate-600">{item.detail}</div>
-                  </div>
-                  <span className="rounded-full bg-emerald-100 px-2 py-1 text-xs font-bold text-emerald-800">{item.margin}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+            <p className="mt-3 text-sm text-gray-600">Order {job.order?._id ? `#${job.order._id.slice(-6).toUpperCase()}` : ''} · {job.order?.quantity || '—'} units</p>
+            <button type="button" className="btn-primary mt-4" disabled={workingId === job._id} onClick={() => accept(job)}>{workingId === job._id ? 'Accepting…' : 'Accept request'}</button>
+          </article>)}
+        </div> : <div className="dashboard-empty">There are no open delivery requests right now.</div>}
       </section>
 
-      <section className="grid gap-6 xl:grid-cols-[1.2fr_1fr]">
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <p className="text-xs font-bold uppercase tracking-widest text-sky-700">Wallet</p>
-          <h2 className="mt-1 text-2xl font-bold text-slate-900">Earnings centre</h2>
-          <div className="mt-5 grid gap-4 md:grid-cols-3">
-            <WalletCard title="Pending" value="₦116,000" />
-            <WalletCard title="Completed" value="₦432,500" />
-            <WalletCard title="Fuel estimate" value="₦58,400" />
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <p className="text-xs font-bold uppercase tracking-widest text-sky-700">Fleet health</p>
-          <h2 className="mt-1 text-2xl font-bold text-slate-900">Vehicle status</h2>
-          <div className="mt-5 space-y-3">
-            {vehicleHealth.map((item) => (
-              <div key={item.name} className="flex items-center justify-between rounded-xl bg-slate-50 p-3">
-                <span className="text-sm text-slate-600">{item.name}</span>
-                <span className="font-bold text-slate-900">{item.value}</span>
-              </div>
-            ))}
-          </div>
-        </div>
+      <section className="dashboard-panel">
+        <p className="section-kicker">My route</p><h2>Assigned deliveries</h2>
+        {deliveries.length ? <div className="table-wrap">
+          <table><thead><tr><th>Route</th><th>Order</th><th>Status</th><th>Next step</th></tr></thead>
+            <tbody>{deliveries.map(delivery => <tr key={delivery._id}>
+              <td>{delivery.pickup?.location || delivery.pickup?.address || 'Pickup'} → {delivery.dropoff?.location || delivery.dropoff?.address || 'Drop-off'}</td>
+              <td>{delivery.order?._id ? `#${delivery.order._id.slice(-6).toUpperCase()}` : '—'}</td>
+              <td><span className="status-pill">{delivery.status}</span></td>
+              <td>{nextStatus[delivery.status]
+                ? <button type="button" className="btn-secondary" disabled={workingId === delivery._id} onClick={() => advance(delivery)}>{actionLabel[delivery.status]}</button>
+                : 'Complete'}</td>
+            </tr>)}</tbody>
+          </table>
+        </div> : <div className="dashboard-empty">No deliveries have been assigned yet.</div>}
       </section>
     </div>
   )
 }
 
-function StatCard({ label, value, detail, icon }) {
-  return (
-    <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="flex items-center justify-between">
-        <p className="text-sm font-semibold text-slate-600">{label}</p>
-        <span className="text-xl" aria-hidden="true">{icon}</span>
-      </div>
-      <div className="mt-4 text-3xl font-extrabold text-slate-900">{value}</div>
-      <p className="mt-1 text-xs text-slate-500">{detail}</p>
-    </article>
-  )
-}
-
-function WalletCard({ title, value }) {
-  return (
-    <div className="rounded-xl bg-sky-50 p-4">
-      <div className="text-sm text-sky-700">{title}</div>
-      <div className="mt-3 text-2xl font-extrabold text-slate-900">{value}</div>
-    </div>
-  )
+function Stat({ label, value, detail }) {
+  return <article className="dashboard-stat"><div className="dashboard-stat-label">{label}</div><div className="dashboard-stat-value">{value}</div><div className="dashboard-stat-detail">{detail}</div></article>
 }

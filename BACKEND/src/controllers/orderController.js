@@ -25,6 +25,7 @@ const checkout = async (req, res) => {
         buyer: req.user._id,
         seller: product.seller,
         product: product._id,
+        currency: product.currency || 'NGN',
         quantity: item.quantity,
         productPrice: product.price,
         ...totals,
@@ -42,6 +43,7 @@ const checkout = async (req, res) => {
         amount: totals.subtotal,
         platformFee: totals.platformFee,
         sellerReceives: totals.sellerReceives,
+        currency: product.currency || 'NGN',
         status: 'pending'
       });
 
@@ -73,6 +75,7 @@ const createOrder = async (req, res) => {
       buyer: req.user._id,
       seller: product.seller._id,
       product: productId,
+      currency: product.currency || 'NGN',
       quantity,
       productPrice: product.price,
       ...totals,
@@ -89,6 +92,7 @@ const createOrder = async (req, res) => {
       amount: totals.subtotal,
       platformFee: totals.platformFee,
       sellerReceives: totals.sellerReceives,
+      currency: product.currency || 'NGN',
       status: 'pending'
     });
 
@@ -106,7 +110,7 @@ const getOrders = async (req, res) => {
     const orders = await Order.find(filter)
       .populate('buyer', 'name phone')
       .populate('seller', 'name phone')
-      .populate('product', 'title price images')
+      .populate('product', 'title price currency images')
       .sort({ createdAt: -1 });
     
     res.json({ orders });
@@ -120,7 +124,7 @@ const getOrder = async (req, res) => {
     const order = await Order.findById(req.params.id)
       .populate('buyer', 'name phone email')
       .populate('seller', 'name phone email rating')
-      .populate('product', 'title price images unit');
+      .populate('product', 'title price currency images unit');
     
     if (!order) return res.status(404).json({ message: 'Order not found' });
     if (!order.buyer._id.equals(req.user._id) && !order.seller._id.equals(req.user._id) && req.user.role !== 'admin') {

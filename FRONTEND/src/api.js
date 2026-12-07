@@ -52,10 +52,17 @@ export async function getProducts(filters = {}) {
   if (filters.minPrice) params.append('minPrice', filters.minPrice);
   if (filters.maxPrice) params.append('maxPrice', filters.maxPrice);
   if (filters.province) params.append('province', filters.province);
+  if (filters.currency) params.append('currency', filters.currency);
+  if (filters.sort) params.append('sort', filters.sort);
   if (filters.page) params.append('page', filters.page);
   if (filters.limit) params.append('limit', filters.limit);
   
   const res = await fetch(`${API_URL}/api/products?${params}`)
+  return res.json();
+}
+
+export async function getCategories() {
+  const res = await fetch(`${API_URL}/api/products/categories`);
   return res.json();
 }
 
@@ -209,4 +216,53 @@ export async function getProductReviews(productId) {
 export async function getUserReviews(userId) {
   const res = await fetch(`${API_URL}/api/review/user/${userId}`)
   return res.json();
+}
+
+export async function getAvailableDeliveryJobs(filters = {}) {
+  const params = new URLSearchParams()
+  if (filters.page) params.set('page', filters.page)
+  if (filters.limit) params.set('limit', filters.limit)
+  return fetch(`${API_URL}/api/delivery?${params}`).then(res => res.json())
+}
+
+export async function getMyDeliveries(token) {
+  return fetch(`${API_URL}/api/delivery/my`, {
+    headers: { Authorization: `Bearer ${token}` }
+  }).then(res => res.json())
+}
+
+export async function acceptDelivery(deliveryRequestId, token) {
+  return fetch(`${API_URL}/api/delivery/accept`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ deliveryRequestId })
+  }).then(res => res.json())
+}
+
+export async function updateDeliveryStatus(deliveryRequestId, status, token) {
+  return fetch(`${API_URL}/api/delivery/status`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ deliveryRequestId, status })
+  }).then(res => res.json())
+}
+
+export async function getAdminDashboard(token) {
+  return fetch(`${API_URL}/api/admin/dashboard`, {
+    headers: { Authorization: `Bearer ${token}` }
+  }).then(res => res.json())
+}
+
+export async function getAdminTransactions(token, page = 1) {
+  const params = new URLSearchParams({ page: String(page), limit: '20' })
+  return fetch(`${API_URL}/api/admin/transactions?${params}`, {
+    headers: { Authorization: `Bearer ${token}` }
+  }).then(res => res.json())
+}
+
+export async function getAdminProducts(token, page = 1) {
+  const params = new URLSearchParams({ page: String(page), limit: '8' })
+  return fetch(`${API_URL}/api/admin/products?${params}`, {
+    headers: { Authorization: `Bearer ${token}` }
+  }).then(res => res.json())
 }

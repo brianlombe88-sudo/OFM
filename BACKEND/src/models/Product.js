@@ -1,10 +1,12 @@
 const mongoose = require('mongoose');
+const { SUPPORTED_CURRENCIES, LEGACY_CURRENCY } = require('../constants/currencies');
 
 const ProductSchema = new mongoose.Schema({
   title: { type: String, required: true },
   description: String,
   category: String,
   price: { type: Number, required: true },
+  currency: { type: String, enum: SUPPORTED_CURRENCIES, default: LEGACY_CURRENCY },
   unit: { type: String, default: 'kg' }, // kg, bag, crate, piece, etc
   quantity: { type: Number, default: 0 },
   minQuantity: { type: Number, default: 1 },

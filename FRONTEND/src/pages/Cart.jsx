@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { getCart, removeFromCart, updateCartItem, clearCart, checkout as apiCheckout, addToCart } from '../api'
+import { formatCurrency, getProductCurrency } from '../utils/currency'
 
 export default function Cart() {
   const navigate = useNavigate()
@@ -88,13 +89,24 @@ export default function Cart() {
   if (loading) return <p className="text-center py-8">Loading cart...</p>
   if (!token) return <p className="text-center py-8">Please log in to view your cart</p>
 
-  const subtotal = cart.reduce((sum, item) => sum + (item.product.price * item.quantity), 0)
-  const platformFee = Math.round(subtotal * 0.01)
-  const deliveryFee = deliveryMethod === 'delivery' ? 50 : 0
-  const total = subtotal + platformFee + deliveryFee
+  const currencyTotals = cart.reduce((groups, item) => {
+    if (!item.product) return groups
+    const currency = getProductCurrency(item.product)
+    const lineSubtotal = Number(item.product.price) * Number(item.quantity)
+    const platformFee = Math.round(lineSubtotal * 0.01)
+    const deliveryFee = deliveryMethod === 'delivery' ? 50 : 0
+    const deliveryFeeTax = Math.round(deliveryFee * 0.01)
+    const current = groups.get(currency) || { subtotal: 0, platformFee: 0, deliveryFee: 0, total: 0 }
+    current.subtotal += lineSubtotal
+    current.platformFee += platformFee
+    current.deliveryFee += deliveryFee + deliveryFeeTax
+    current.total += lineSubtotal + platformFee + deliveryFee + deliveryFeeTax
+    groups.set(currency, current)
+    return groups
+  }, new Map())
 
   return (
-    <div className="max-w-7xl mx-auto py-8 px-4">
+    <div className="page-shell">
       <h1 className="text-4xl font-bold mb-8">🛒 Shopping Cart</h1>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -113,24 +125,16 @@ export default function Cart() {
                 <div key={item.product._id} className="bg-white p-6 rounded-lg shadow-md">
                   <div className="flex gap-4">
                     {/* Product Image */}
-                    <div className="bg-gray-200 w-20 h-20 rounded-lg flex items-center justify-center flex-shrink-0">
-                      <span className="text-3xl">
-                        {item.product.category === 'Vegetables' && '🥬'}
-                        {item.product.category === 'Fruits' && '🍎'}
-                        {item.product.category === 'Grains' && '🌾'}
-                        {item.product.category === 'Dairy' && '🥛'}
-                        {item.product.category === 'Meat' && '🍖'}
-                        {item.product.category === 'Spices' && '🌶️'}
-                        {!item.product.category && '📦'}
-                      </span>
-                    </div>
+                    {item.product.images?.[0]
+                      ? <img src={item.product.images[0]} alt={item.product.title} className="h-20 w-20 flex-shrink-0 rounded-lg object-cover" />
+                      : <div className="flex h-20 w-20 flex-shrink-0 items-center justify-center rounded-lg bg-green-50 font-serif text-green-800">OFM</div>}
 
                     {/* Product Details */}
                     <div className="flex-1">
                       <h3 className="font-bold text-lg">{item.product.title}</h3>
                       <p className="text-gray-600 text-sm mb-2">{item.product.category}</p>
                       <p className="text-gray-600 text-sm">
-                        ₦{item.product.price} × {item.quantity} = <span className="font-bold">₦{item.product.price * item.quantity}</span>
+                        {formatCurrency(item.product.price, getProductCurrency(item.product))} × {item.quantity} = <span className="font-bold">{formatCurrency(item.product.price * item.quantity, getProductCurrency(item.product))}</span>
                       </p>
                     </div>
 
@@ -214,29 +218,22 @@ export default function Cart() {
             )}
 
             {/* Pricing */}
-            <div className="space-y-2 mb-6 pb-6 border-b text-sm">
-              <div className="flex justify-between">
-                <span className="text-gray-600">Subtotal</span>
-                <span>₦{subtotal.toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-600">Platform Fee (1%)</span>
-                <span>₦{platformFee.toFixed(2)}</span>
-              </div>
-              {deliveryFee > 0 && (
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Delivery Fee</span>
-                  <span>₦{deliveryFee.toFixed(2)}</span>
+            <div className="mb-6 space-y-4 border-b pb-6 text-sm">
+              {[...currencyTotals.entries()].map(([currency, totals]) => (
+                <div key={currency} className="space-y-2">
+                  <p className="font-bold text-gray-800">{currency} order summary</p>
+                  <div className="flex justify-between"><span className="text-gray-600">Subtotal</span><span>{formatCurrency(totals.subtotal, currency)}</span></div>
+                  <div className="flex justify-between"><span className="text-gray-600">Platform fee</span><span>{formatCurrency(totals.platformFee, currency)}</span></div>
+                  {deliveryMethod === 'delivery' && <div className="flex justify-between"><span className="text-gray-600">Delivery & fee</span><span>{formatCurrency(totals.deliveryFee, currency)}</span></div>}
+                  <div className="flex justify-between border-t pt-2 font-bold"><span>Total · {currency}</span><span>{formatCurrency(totals.total, currency)}</span></div>
                 </div>
-              )}
+              ))}
+              <p className="text-xs text-gray-500">Each currency is shown separately. No exchange conversion is applied.</p>
             </div>
 
             {/* Total */}
             <div className="mb-6">
-              <div className="flex justify-between mb-6">
-                <span className="text-xl font-bold">Total</span>
-                <span className="text-2xl font-bold text-green-600">₦{total.toFixed(2)}</span>
-              </div>
+              <div className="mb-6"><span className="text-xl font-bold">Totals by currency</span></div>
 
               <button
                 onClick={handleCheckout}

@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { SUPPORTED_CURRENCIES, LEGACY_CURRENCY } = require('../constants/currencies');
 
 const OrderSchema = new mongoose.Schema({
   buyer: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
@@ -6,6 +7,7 @@ const OrderSchema = new mongoose.Schema({
   product: { type: mongoose.Schema.Types.ObjectId, ref: 'Product', required: true },
   quantity: { type: Number, required: true },
   productPrice: { type: Number, required: true },
+  currency: { type: String, enum: SUPPORTED_CURRENCIES, default: LEGACY_CURRENCY },
   subtotal: { type: Number, required: true },
   platformFee: { type: Number, required: true },
   deliveryFee: { type: Number, default: 0 },

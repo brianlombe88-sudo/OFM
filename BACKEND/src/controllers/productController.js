@@ -3,9 +3,9 @@ const User = require('../models/User');
 
 const createProduct = async (req, res) => {
   try {
-    const { title, description, category, price, unit, quantity, location, images, minQuantity } = req.body;
+    const { title, description, category, price, currency, unit, quantity, location, images, minQuantity } = req.body;
     const product = await Product.create({
-      title, description, category, price, unit, quantity, location, images, minQuantity,
+      title, description, category, price, currency: currency || req.user.defaultCurrency || 'ZMW', unit, quantity, location, images, minQuantity,
       seller: req.user._id
     });
     res.status(201).json({ product });
@@ -25,16 +25,26 @@ const getMyProducts = async (req, res) => {
 
 const getProducts = async (req, res) => {
   try {
-    const { q, category, minPrice, maxPrice, province, district, sellerType, page = 1, limit = 20 } = req.query;
+    const { q, category, currency, sort = 'newest', minPrice, maxPrice, province, district, sellerType, page = 1, limit = 20 } = req.query;
     const filter = { isSoldOut: false };
+    const clauses = [];
 
     if (q) {
-      filter.$or = [
+      clauses.push({ $or: [
         { title: { $regex: q, $options: 'i' } },
         { description: { $regex: q, $options: 'i' } }
-      ];
+      ] });
     }
     if (category) filter.category = category;
+    if (currency) {
+      const code = currency.toUpperCase();
+      if (code === 'NGN') {
+        clauses.push({ $or: [{ currency: code }, { currency: { $exists: false } }] });
+      } else {
+        filter.currency = code;
+      }
+    }
+    if (clauses.length) filter.$and = clauses;
     if (minPrice || maxPrice) {
       filter.price = {};
       if (minPrice) filter.price.$gte = Number(minPrice);
@@ -49,11 +59,16 @@ const getProducts = async (req, res) => {
     }
 
     const skip = (Number(page) - 1) * Number(limit);
+    const sortOrder = sort === 'price_asc' && currency
+      ? { price: 1, createdAt: -1 }
+      : sort === 'price_desc' && currency
+        ? { price: -1, createdAt: -1 }
+        : { createdAt: -1 };
     const products = await Product.find(filter)
-      .sort({ createdAt: -1 })
+      .sort(sortOrder)
       .skip(skip)
       .limit(Number(limit))
-      .populate('seller', 'name role location rating');
+      .populate('seller', 'name role defaultCurrency rating location.province location.district location.town');
     
     const total = await Product.countDocuments(filter);
     res.json({ products, total, page: Number(page), pages: Math.ceil(total / limit) });
@@ -65,7 +80,7 @@ const getProducts = async (req, res) => {
 const getProduct = async (req, res) => {
   try {
     const product = await Product.findById(req.params.id)
-      .populate('seller', 'name role location rating completedTransactions');
+      .populate('seller', 'name role defaultCurrency rating completedTransactions location.province location.district location.town');
     if (!product) return res.status(404).json({ message: 'Product not found' });
     res.json({ product });
   } catch (error) {
