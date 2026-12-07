@@ -11,11 +11,9 @@ export const CURRENCY_OPTIONS = [
   ['CHF', 'Swiss Franc'], ['SAR', 'Saudi Riyal']
 ].map(([code, name]) => ({ code, name }))
 
-const supported = new Set(CURRENCY_OPTIONS.map(option => option.code))
-
 export function normalizeCurrency(currency, fallback = LEGACY_PRODUCT_CURRENCY) {
-  const code = String(currency || '').toUpperCase()
-  return supported.has(code) ? code : fallback
+  if (currency === undefined || currency === null || currency === '') return fallback
+  return String(currency).toUpperCase()
 }
 
 export function getProductCurrency(product) {
@@ -41,7 +39,10 @@ export function formatCurrency(amount, currency = LEGACY_PRODUCT_CURRENCY) {
 export function groupAmountsByCurrency(items, amountOf, currencyOf) {
   const groups = new Map()
   items.forEach(item => {
-    const currency = normalizeCurrency(currencyOf(item))
+    const rawCurrency = currencyOf(item)
+    const currency = rawCurrency === undefined || rawCurrency === null || rawCurrency === ''
+      ? LEGACY_PRODUCT_CURRENCY
+      : String(rawCurrency).toUpperCase()
     groups.set(currency, (groups.get(currency) || 0) + Number(amountOf(item) || 0))
   })
   return [...groups].map(([currency, amount]) => ({ currency, amount }))

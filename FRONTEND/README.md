@@ -15,3 +15,9 @@ Set `VITE_API_URL` to override the API endpoint. Development defaults to
 Sellers can set an account default currency and override it for each listing.
 Listing, cart, and order amounts are kept in their original currency; OFM does
 not convert prices.
+
+Bootstrap 5.3 is imported through Vite before OFM's custom stylesheet. The
+marketplace filters use Bootstrap's responsive grid and form controls; the
+existing forest-green and cream design remains in `src/styles.css`. Bootstrap's
+JavaScript bundle is not loaded because no Bootstrap JavaScript widgets are
+used.

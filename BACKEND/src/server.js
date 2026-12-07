@@ -5,6 +5,11 @@ require('dotenv').config();
 
 const app = express();
 
+if (!process.env.JWT_SECRET) {
+  console.error('❌ JWT_SECRET is not configured');
+  process.exit(1);
+}
+
 const fallbackLocalMongoUri = 'mongodb://localhost:27017/farmmarket';
 
 async function connectDatabase() {

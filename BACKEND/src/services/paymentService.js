@@ -1,31 +1,21 @@
-// Payment gateway abstraction
-// For MVP, this is a mock that returns a success transaction ID
-// Later, integrate with Stripe, Paypal, Flutterwave, etc
-
-function generatePaymentRef() {
-  return `PAY_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+class PaymentProviderUnavailableError extends Error {
+  constructor() {
+    super('Payment confirmation is unavailable until a payment provider is configured');
+    this.name = 'PaymentProviderUnavailableError';
+    this.statusCode = 503;
+  }
 }
 
-async function processPayment(amount, method = 'mobile_money') {
-  // Mock payment processing
-  // In production, call actual payment gateway API
-  return {
-    ref: generatePaymentRef(),
-    amount,
-    method,
-    status: 'success',
-    timestamp: new Date()
-  };
+async function processPayment() {
+  throw new PaymentProviderUnavailableError();
 }
 
-async function verifyPayment(ref) {
-  // Mock verification
-  // In production, query payment gateway for transaction status
-  return { ref, status: 'confirmed', verified: true };
+async function verifyPayment() {
+  throw new PaymentProviderUnavailableError();
 }
 
 module.exports = {
   processPayment,
   verifyPayment,
-  generatePaymentRef
+  PaymentProviderUnavailableError
 };

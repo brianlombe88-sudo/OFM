@@ -69,7 +69,7 @@ export default function Register() {
           <label>Name<input className="form-control" name="name" value={form.name} onChange={update} required autoComplete="name" /></label>
           <label>Email<input className="form-control" name="email" type="email" value={form.email} onChange={update} required autoComplete="email" /></label>
           <label>Phone<input className="form-control" name="phone" type="tel" value={form.phone} onChange={update} required autoComplete="tel" /></label>
-          <label>Password<input className="form-control" name="password" type="password" value={form.password} onChange={update} required minLength="6" autoComplete="new-password" /></label>
+          <label>Password<input className="form-control" name="password" type="password" value={form.password} onChange={update} required minLength="8" maxLength="128" autoComplete="new-password" /></label>
           <label>Account type
             <select className="form-control" name="role" value={form.role} onChange={update}>
               {roleOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}

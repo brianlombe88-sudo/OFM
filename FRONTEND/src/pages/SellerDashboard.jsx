@@ -14,7 +14,15 @@ import { DEFAULT_SELLER_CURRENCY, formatCurrency, groupAmountsByCurrency, getPro
 
 const CATEGORIES = ['Grains', 'Vegetables', 'Fruits', 'Tubers', 'Livestock', 'Poultry', 'Eggs', 'Dairy', 'Other']
 const UNITS = ['kg', 'bag', 'crate', 'piece', 'bunch', 'litre', 'tonne']
-const ORDER_STATUSES = ['pending', 'paid', 'processing', 'ready', 'shipped', 'delivered', 'cancelled']
+const NEXT_ORDER_STATUSES = {
+  pending: ['cancelled'],
+  paid: ['processing'],
+  processing: ['ready'],
+  ready: ['shipped'],
+  shipped: ['delivered'],
+  delivered: [],
+  cancelled: []
+}
 const EMPTY_PRODUCT = {
   title: '', description: '', category: 'Vegetables', price: '', currency: DEFAULT_SELLER_CURRENCY, unit: 'kg', quantity: '', minQuantity: 1,
   images: [], location: { province: '', district: '', town: '' }
@@ -180,8 +188,7 @@ export default function SellerDashboard() {
       quantity: Number(form.quantity),
       minQuantity: Number(form.minQuantity) || 1,
       images: form.images || [],
-      location: form.location,
-      isSoldOut: Number(form.quantity) <= 0
+      location: form.location
     }
 
     try {
@@ -322,7 +329,10 @@ export default function SellerDashboard() {
 
       <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm sm:p-7">
         <div className="mb-5 flex flex-col justify-between gap-2 sm:flex-row sm:items-end"><div><p className="text-xs font-bold uppercase tracking-widest text-green-700">Keep business moving</p><h2 className="mt-1 text-2xl font-bold text-gray-900">Recent orders</h2></div><Link to="/orders?role=seller" className="font-semibold text-green-800 hover:underline">All sales →</Link></div>
-        {loading ? <p className="py-8 text-center text-gray-500">Loading your orders…</p> : orders.length === 0 ? <div className="rounded-xl bg-gray-50 px-5 py-10 text-center"><p className="font-bold text-gray-800">No orders just yet</p><p className="mt-1 text-sm text-gray-600">Orders from buyers will appear here.</p></div> : <div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-sm"><thead><tr className="border-b text-xs uppercase tracking-wide text-gray-500"><th className="px-3 py-3">Order</th><th className="px-3 py-3">Product</th><th className="px-3 py-3">Buyer</th><th className="px-3 py-3">Sale</th><th className="px-3 py-3">Date</th><th className="px-3 py-3">Status</th></tr></thead><tbody>{orders.slice(0, 8).map(order => <tr key={order._id} className="border-b last:border-0 hover:bg-gray-50"><td className="px-3 py-4 font-mono font-bold">#{order._id.slice(-6).toUpperCase()}</td><td className="px-3 py-4 font-semibold">{order.product?.title || 'Farm product'}<div className="font-normal text-gray-500">{order.quantity} {order.product?.unit || 'units'}</div></td><td className="px-3 py-4">{order.buyer?.name || 'Buyer'}</td><td className="px-3 py-4 font-bold">{formatCurrency(order.subtotal || order.totalAmount, order.currency || order.product?.currency)}</td><td className="px-3 py-4 text-gray-600">{order.createdAt ? new Date(order.createdAt).toLocaleDateString() : '—'}</td><td className="px-3 py-4"><select aria-label={`Update status for order ${order._id.slice(-6)}`} value={order.status} onChange={event => changeOrderStatus(order, event.target.value)} className="!mt-0 !w-auto min-w-32 rounded-full border-green-200 bg-green-50 py-1 text-xs font-bold capitalize text-green-900">{ORDER_STATUSES.map(status => <option key={status} value={status}>{status}</option>)}</select></td></tr>)}</tbody></table></div>}
+        {loading ? <p className="py-8 text-center text-gray-500">Loading your orders…</p> : orders.length === 0 ? <div className="rounded-xl bg-gray-50 px-5 py-10 text-center"><p className="font-bold text-gray-800">No orders just yet</p><p className="mt-1 text-sm text-gray-600">Orders from buyers will appear here.</p></div> : <div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-sm"><thead><tr className="border-b text-xs uppercase tracking-wide text-gray-500"><th className="px-3 py-3">Order</th><th className="px-3 py-3">Product</th><th className="px-3 py-3">Buyer</th><th className="px-3 py-3">Sale</th><th className="px-3 py-3">Date</th><th className="px-3 py-3">Status</th></tr></thead><tbody>{orders.slice(0, 8).map(order => {
+          const nextStatuses = NEXT_ORDER_STATUSES[order.status] || []
+          return <tr key={order._id} className="border-b last:border-0 hover:bg-gray-50"><td className="px-3 py-4 font-mono font-bold">#{order._id.slice(-6).toUpperCase()}</td><td className="px-3 py-4 font-semibold">{order.product?.title || 'Farm product'}<div className="font-normal text-gray-500">{order.quantity} {order.product?.unit || 'units'}</div></td><td className="px-3 py-4">{order.buyer?.name || 'Buyer'}</td><td className="px-3 py-4 font-bold">{formatCurrency(order.subtotal || order.totalAmount, order.currency || order.product?.currency)}</td><td className="px-3 py-4 text-gray-600">{order.createdAt ? new Date(order.createdAt).toLocaleDateString() : '—'}</td><td className="px-3 py-4"><select aria-label={`Update status for order ${order._id.slice(-6)}`} value={order.status} onChange={event => changeOrderStatus(order, event.target.value)} className="!mt-0 !w-auto min-w-32 rounded-full border-green-200 bg-green-50 py-1 text-xs font-bold capitalize text-green-900"><option value={order.status}>{order.status}</option>{nextStatuses.map(status => <option key={status} value={status}>{status}</option>)}</select></td></tr>
+        })}</tbody></table></div>}
       </section>
       <footer className="flex flex-col items-start justify-between gap-3 rounded-2xl bg-amber-50 p-5 text-sm text-amber-950 sm:flex-row sm:items-center"><p><strong>Growing tip:</strong> Clear photos and up-to-date stock help buyers order with confidence.</p><span className="font-semibold">Account: {user.role}</span></footer>
     </div>

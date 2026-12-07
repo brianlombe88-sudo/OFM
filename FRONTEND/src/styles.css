@@ -488,7 +488,7 @@ input[type="checkbox"] {
 }
 
 .catalog-tools select,
-.catalog-tools > input {
+.catalog-filter-input {
   min-width: 0;
   border: 1px solid #dce4db;
   border-radius: 9px;
@@ -498,13 +498,13 @@ input[type="checkbox"] {
 }
 
 .catalog-tools select:focus,
-.catalog-tools > input:focus {
+.catalog-filter-input:focus {
   border-color: var(--leaf);
   outline: 0;
   box-shadow: 0 0 0 3px rgb(85 122 78 / 12%);
 }
 
-.catalog-tools > input:disabled {
+.catalog-filter-input:disabled {
   cursor: not-allowed;
   background: #f2f4f0;
   color: #9aa39b;

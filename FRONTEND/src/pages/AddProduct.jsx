@@ -40,8 +40,7 @@ export default function AddProduct() {
         ...form,
         price: Number(form.price),
         quantity: Number(form.quantity),
-        minQuantity: Number(form.minQuantity) || 1,
-        isSoldOut: Number(form.quantity) <= 0
+        minQuantity: Number(form.minQuantity) || 1
       }, token)
       if (!result.product) throw new Error(result.message || 'Could not publish this listing.')
       navigate(`/product/${result.product._id}`)

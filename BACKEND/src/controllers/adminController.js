@@ -2,6 +2,7 @@ const User = require('../models/User');
 const Product = require('../models/Product');
 const Order = require('../models/Order');
 const Transaction = require('../models/Transaction');
+const { groupAmountsByCurrency } = require('../services/money');
 
 const getDashboardStats = async (req, res) => {
   try {
@@ -9,10 +10,28 @@ const getDashboardStats = async (req, res) => {
     const sellers = await User.countDocuments({ role: { $in: ['farmer', 'marketeer'] } });
     const products = await Product.countDocuments();
     const orders = await Order.countDocuments();
-    const transactions = await Transaction.find({ status: 'confirmed' });
-    
-    const totalRevenue = transactions.reduce((sum, t) => sum + t.platformFee, 0);
-    const avgOrderValue = orders > 0 ? (transactions.reduce((sum, t) => sum + t.amount, 0) / orders).toFixed(2) : 0;
+    const financials = await Transaction.aggregate([
+      { $match: { status: 'confirmed' } },
+      {
+        $group: {
+          _id: { $ifNull: ['$currency', 'NGN'] },
+          platformFees: { $sum: '$platformFee' },
+          transactionAmounts: { $sum: '$amount' },
+          transactionCount: { $sum: 1 }
+        }
+      },
+      {
+        $project: {
+          _id: 0,
+          currency: '$_id',
+          platformFees: 1,
+          transactionAmounts: 1,
+          transactionCount: 1,
+          averageTransactionAmount: { $divide: ['$transactionAmounts', '$transactionCount'] }
+        }
+      },
+      { $sort: { currency: 1 } }
+    ]);
 
     res.json({
       stats: {
@@ -20,9 +39,8 @@ const getDashboardStats = async (req, res) => {
         totalSellers: sellers,
         totalProducts: products,
         totalOrders: orders,
-        totalRevenue,
-        avgOrderValue,
-        confirmedTransactions: transactions.length
+        financialsByCurrency: financials,
+        confirmedTransactions: financials.reduce((total, item) => total + item.transactionCount, 0)
       }
     });
   } catch (error) {
@@ -124,13 +142,17 @@ const getTransactions = async (req, res) => {
       .limit(Number(limit));
     
     const total = await Transaction.countDocuments(filter);
-    const totalFees = transactions.reduce((sum, t) => sum + t.platformFee, 0);
+    const pageFeesByCurrency = groupAmountsByCurrency(
+      transactions,
+      transaction => transaction.platformFee,
+      transaction => transaction.currency
+    );
     
     res.json({ 
       transactions, 
       total, 
       pages: Math.ceil(total / limit),
-      totalFeesCollected: totalFees
+      pageFeesByCurrency
     });
   } catch (error) {
     res.status(500).json({ message: error.message });

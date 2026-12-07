@@ -146,27 +146,29 @@ export default function ProductCatalog({ compact = false }) {
       </div>
 
       <div className="catalog-tools">
-        <form className="catalog-search" onSubmit={search} role="search">
-          <span aria-hidden="true">⌕</span>
-          <input aria-label="Search products" placeholder="Search produce, sellers..." value={query} onChange={event => setQuery(event.target.value)} />
-          <button type="submit" className="btn-quiet">Search</button>
-        </form>
-        <select aria-label="Filter by category" value={category} onChange={event => changeFilter('category', event.target.value)}>
-          <option value="">All categories</option>
-          {categories.map(item => <option key={item} value={item}>{item}</option>)}
-        </select>
-        <select aria-label="Filter by currency" value={currency} onChange={event => changeFilter('currency', event.target.value)}>
-          <option value="">All currencies</option>
-          {CURRENCY_OPTIONS.map(item => <option key={item.code} value={item.code}>{item.code} · {item.name}</option>)}
-        </select>
-        <select aria-label="Sort products" value={sort} onChange={event => changeFilter('sort', event.target.value)}>
-          <option value="newest">Newest listings</option>
-          <option value="price_asc" disabled={!currency}>Price: low to high{!currency ? ' · choose currency' : ''}</option>
-          <option value="price_desc" disabled={!currency}>Price: high to low{!currency ? ' · choose currency' : ''}</option>
-        </select>
-        <input aria-label="Minimum price" type="number" min="0" placeholder={`Min price${currency ? ` · ${currency}` : ''}`} value={minPrice} disabled={!currency} onChange={event => changeFilter('minPrice', event.target.value)} />
-        <input aria-label="Maximum price" type="number" min="0" placeholder={`Max price${currency ? ` · ${currency}` : ''}`} value={maxPrice} disabled={!currency} onChange={event => changeFilter('maxPrice', event.target.value)} />
-        <input aria-label="Filter by province" placeholder="Province" value={province} onChange={event => changeFilter('province', event.target.value)} />
+        <div className="row g-2">
+          <form className="catalog-search col-12 col-xl-4" onSubmit={search} role="search">
+            <span aria-hidden="true">⌕</span>
+            <input className="form-control" aria-label="Search products" placeholder="Search produce, sellers..." value={query} onChange={event => setQuery(event.target.value)} />
+            <button type="submit" className="btn-quiet">Search</button>
+          </form>
+          <div className="col-12 col-sm-6 col-xl-2"><select className="form-select" aria-label="Filter by category" value={category} onChange={event => changeFilter('category', event.target.value)}>
+            <option value="">All categories</option>
+            {categories.map(item => <option key={item} value={item}>{item}</option>)}
+          </select></div>
+          <div className="col-12 col-sm-6 col-xl-2"><select className="form-select" aria-label="Filter by currency" value={currency} onChange={event => changeFilter('currency', event.target.value)}>
+            <option value="">All currencies</option>
+            {CURRENCY_OPTIONS.map(item => <option key={item.code} value={item.code}>{item.code} · {item.name}</option>)}
+          </select></div>
+          <div className="col-12 col-sm-6 col-xl-2"><select className="form-select" aria-label="Sort products" value={sort} onChange={event => changeFilter('sort', event.target.value)}>
+            <option value="newest">Newest listings</option>
+            <option value="price_asc" disabled={!currency}>Price: low to high{!currency ? ' · choose currency' : ''}</option>
+            <option value="price_desc" disabled={!currency}>Price: high to low{!currency ? ' · choose currency' : ''}</option>
+          </select></div>
+          <div className="col-12 col-sm-6 col-xl-1"><input className="form-control catalog-filter-input" aria-label="Minimum price" type="number" min="0" placeholder={`Min price${currency ? ` · ${currency}` : ''}`} value={minPrice} disabled={!currency} onChange={event => changeFilter('minPrice', event.target.value)} /></div>
+          <div className="col-12 col-sm-6 col-xl-1"><input className="form-control catalog-filter-input" aria-label="Maximum price" type="number" min="0" placeholder={`Max price${currency ? ` · ${currency}` : ''}`} value={maxPrice} disabled={!currency} onChange={event => changeFilter('maxPrice', event.target.value)} /></div>
+          <div className="col-12 col-sm-6 col-xl-2"><input className="form-control catalog-filter-input" aria-label="Filter by province" placeholder="Province" value={province} onChange={event => changeFilter('province', event.target.value)} /></div>
+        </div>
       </div>
 
       <div className="catalog-result-line">

@@ -1,19 +1,26 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const { getJwtSecret } = require('../services/jwtSecret');
 
 const auth = async (req, res, next) => {
   try {
-    const token = req.headers.authorization?.split(' ')[1];
-    if (!token) return res.status(401).json({ message: 'No token provided' });
+    const authorization = req.headers.authorization || '';
+    const [scheme, token] = authorization.split(' ');
+    if (scheme !== 'Bearer' || !token) {
+      return res.status(401).json({ message: 'Authentication required' });
+    }
     
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'secret');
+    const decoded = jwt.verify(token, getJwtSecret());
     const user = await User.findById(decoded.id).select('-password');
-    if (!user) return res.status(401).json({ message: 'User not found' });
+    if (!user || !user.isActive) return res.status(401).json({ message: 'Invalid authentication' });
     
     req.user = user;
     next();
   } catch (error) {
-    res.status(401).json({ message: 'Invalid token', error: error.message });
+    if (error.code === 'JWT_SECRET_MISSING') {
+      return res.status(503).json({ message: 'Authentication service is unavailable' });
+    }
+    return res.status(401).json({ message: 'Invalid authentication' });
   }
 };
 

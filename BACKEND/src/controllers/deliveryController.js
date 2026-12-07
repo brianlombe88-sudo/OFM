@@ -1,5 +1,68 @@
 const DeliveryRequest = require('../models/DeliveryRequest');
 const Order = require('../models/Order');
+const mongoose = require('mongoose');
+
+const NEXT_DELIVERY_STATUSES = Object.freeze({
+  accepted: 'pickedup',
+  pickedup: 'intransit',
+  intransit: 'delivered'
+});
+
+async function advanceDelivery(req, deliveryRequestId, nextStatus, adminMayAct = true) {
+  if (!mongoose.Types.ObjectId.isValid(deliveryRequestId)) {
+    return { status: 400, body: { message: 'Invalid delivery request id' } };
+  }
+  const currentStatus = Object.keys(NEXT_DELIVERY_STATUSES)
+    .find(status => NEXT_DELIVERY_STATUSES[status] === nextStatus);
+  if (!currentStatus) {
+    return { status: 400, body: { message: 'Delivery status transition is not allowed' } };
+  }
+
+  const filter = { _id: deliveryRequestId, status: currentStatus };
+  if (req.user.role !== 'admin' || !adminMayAct) filter.transporter = req.user._id;
+  const existing = await DeliveryRequest.findOne(filter).select('order estimatedFee');
+  if (!existing) return { status: 409, body: { message: 'Delivery status changed; reload and try again' } };
+  if (nextStatus === 'delivered') {
+    const orderIsReady = await Order.exists({ _id: existing.order, status: 'shipped' });
+    if (!orderIsReady) {
+      return { status: 409, body: { message: 'The order is not ready to be marked delivered' } };
+    }
+  }
+
+  const updates = { status: nextStatus };
+  if (nextStatus === 'delivered') updates.actualFee = existing.estimatedFee;
+  const job = await DeliveryRequest.findOneAndUpdate(
+    filter,
+    { $set: updates },
+    { new: true, runValidators: true }
+  );
+  if (!job) return { status: 409, body: { message: 'Delivery status changed; reload and try again' } };
+
+  if (nextStatus === 'delivered') {
+    const order = await Order.findOneAndUpdate(
+      { _id: job.order, status: 'shipped' },
+      { $set: { status: 'delivered' } },
+      { new: true, runValidators: true }
+    );
+    if (!order) {
+      try {
+        const reverted = await DeliveryRequest.findOneAndUpdate(
+          { _id: job._id, status: 'delivered', transporter: job.transporter },
+          { $set: { status: 'intransit', actualFee: null } }
+        );
+        if (!reverted) throw new Error('Delivery state changed before rollback');
+      } catch (error) {
+        console.error('Delivery/order status rollback failed', error);
+        return {
+          status: 500,
+          body: { message: 'Delivery and order status could not be synchronized; contact support' }
+        };
+      }
+      return { status: 409, body: { message: 'The order is not ready to be marked delivered' } };
+    }
+  }
+  return { status: 200, body: { job } };
+}
 
 const getAvailableJobs = async (req, res) => {
   try {
@@ -25,14 +88,15 @@ const getAvailableJobs = async (req, res) => {
 const acceptJob = async (req, res) => {
   try {
     const { deliveryRequestId } = req.body;
-    const job = await DeliveryRequest.findById(deliveryRequestId);
-    
-    if (!job) return res.status(404).json({ message: 'Delivery job not found' });
-    if (job.status !== 'requested') return res.status(400).json({ message: 'Job already taken or completed' });
-
-    job.transporter = req.user._id;
-    job.status = 'accepted';
-    await job.save();
+    if (!mongoose.Types.ObjectId.isValid(deliveryRequestId)) {
+      return res.status(400).json({ message: 'Invalid delivery request id' });
+    }
+    const job = await DeliveryRequest.findOneAndUpdate(
+      { _id: deliveryRequestId, status: 'requested', transporter: { $in: [null] } },
+      { $set: { transporter: req.user._id, status: 'accepted' } },
+      { new: true, runValidators: true }
+    );
+    if (!job) return res.status(409).json({ message: 'Job is unavailable or has already been accepted' });
 
     res.json({ job, message: 'Job accepted' });
   } catch (error) {
@@ -63,45 +127,24 @@ const getMyDeliveries = async (req, res) => {
 const updateDeliveryStatus = async (req, res) => {
   try {
     const { deliveryRequestId, status } = req.body;
-    const job = await DeliveryRequest.findById(deliveryRequestId);
-    
-    if (!job) return res.status(404).json({ message: 'Delivery job not found' });
-    if (!job.transporter.equals(req.user._id) && req.user.role !== 'admin') {
-      return res.status(403).json({ message: 'Not authorized' });
-    }
-
-    job.status = status;
-    if (status === 'delivered') {
-      job.actualFee = job.estimatedFee; // finalize fee
-      // Update order status
-      await Order.findByIdAndUpdate(job.order, { status: 'delivered' });
-    }
-    
-    await job.save();
-    res.json({ job, message: `Delivery status updated to ${status}` });
+    const result = await advanceDelivery(req, deliveryRequestId, status);
+    if (result.status !== 200) return res.status(result.status).json(result.body);
+    return res.json({ ...result.body, message: `Delivery status updated to ${status}` });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    console.error('Update delivery status failed', error);
+    res.status(500).json({ message: 'Unable to update delivery status' });
   }
 };
 
 const completeDelivery = async (req, res) => {
   try {
     const { deliveryRequestId } = req.body;
-    const job = await DeliveryRequest.findById(deliveryRequestId);
-    
-    if (!job) return res.status(404).json({ message: 'Delivery job not found' });
-    if (!job.transporter.equals(req.user._id)) return res.status(403).json({ message: 'Not authorized' });
-
-    job.status = 'delivered';
-    job.actualFee = job.estimatedFee;
-    await job.save();
-
-    // Update order status
-    await Order.findByIdAndUpdate(job.order, { status: 'delivered' });
-
-    res.json({ job, message: 'Delivery completed' });
+    const result = await advanceDelivery(req, deliveryRequestId, 'delivered', false);
+    if (result.status !== 200) return res.status(result.status).json(result.body);
+    return res.json({ ...result.body, message: 'Delivery completed' });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    console.error('Complete delivery failed', error);
+    res.status(500).json({ message: 'Unable to complete delivery' });
   }
 };
 
