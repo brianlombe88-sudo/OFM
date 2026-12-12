@@ -4,6 +4,87 @@ const API_URL = import.meta.env.VITE_API_URL || (
     : 'http://localhost:5000'
 )
 
+const IS_RENDER_BACKEND = /\.onrender\.com(?:\/|$)/i.test(API_URL)
+const IS_LOCAL_BACKEND = /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?(?:\/|$)/i.test(API_URL)
+const HEALTH_CHECK_TIMEOUT_MS = 7000
+const BACKEND_WAKE_TIMEOUT_MS = 75000
+const BACKEND_RETRY_DELAY_MS = 2500
+
+const delay = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds))
+
+export async function waitForBackend(onWaking = () => {}) {
+  if (!IS_RENDER_BACKEND) return
+
+  const deadline = Date.now() + BACKEND_WAKE_TIMEOUT_MS
+  let waking = false
+
+  while (Date.now() < deadline) {
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), HEALTH_CHECK_TIMEOUT_MS)
+    let response
+
+    try {
+      response = await fetch(`${API_URL}/health`, {
+        cache: 'no-store',
+        signal: controller.signal
+      })
+    } catch {
+      // A network error is transient while the free service is starting.
+    } finally {
+      clearTimeout(timeout)
+    }
+
+    if (response?.ok) return
+    if (response && ![502, 503, 504].includes(response.status)) {
+      throw new Error(`OFM could not connect to its service (HTTP ${response.status}).`)
+    }
+
+    if (!waking) {
+      waking = true
+      onWaking('The marketplace is waking from idle. This can take about a minute; keep this page open.')
+    }
+    if (Date.now() >= deadline) break
+    await delay(BACKEND_RETRY_DELAY_MS)
+  }
+
+  throw new Error('The marketplace is taking longer than expected to wake up. Please wait a moment and try again.')
+}
+
+async function submitAuthRequest(path, data) {
+  let response
+  try {
+    response = await fetch(`${API_URL}${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    })
+  } catch (error) {
+    if (error instanceof TypeError && IS_LOCAL_BACKEND) {
+      throw new Error('The local OFM backend is not reachable. Start the backend, or sign in at https://ofm-nine.vercel.app/login.')
+    }
+    throw error
+  }
+  return response.json()
+}
+
+async function fetchReadJson(url, options = {}) {
+  let response
+
+  try {
+    response = await fetch(url, options)
+  } catch {
+    await waitForBackend()
+    response = await fetch(url, options)
+  }
+
+  if ([502, 503, 504].includes(response.status)) {
+    await waitForBackend()
+    response = await fetch(url, options)
+  }
+
+  return response.json()
+}
+
 // Auth
 export async function health() {
   const res = await fetch(`${API_URL}/health`);
@@ -11,21 +92,11 @@ export async function health() {
 }
 
 export async function register(user) {
-  const res = await fetch(`${API_URL}/api/auth/register`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(user)
-  })
-  return res.json();
+  return submitAuthRequest('/api/auth/register', user)
 }
 
 export async function login(creds) {
-  const res = await fetch(`${API_URL}/api/auth/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(creds)
-  })
-  return res.json();
+  return submitAuthRequest('/api/auth/login', creds)
 }
 
 export async function getMe(token) {
@@ -57,18 +128,15 @@ export async function getProducts(filters = {}) {
   if (filters.page) params.append('page', filters.page);
   if (filters.limit) params.append('limit', filters.limit);
   
-  const res = await fetch(`${API_URL}/api/products?${params}`)
-  return res.json();
+  return fetchReadJson(`${API_URL}/api/products?${params}`)
 }
 
 export async function getCategories() {
-  const res = await fetch(`${API_URL}/api/products/categories`);
-  return res.json();
+  return fetchReadJson(`${API_URL}/api/products/categories`)
 }
 
 export async function getProduct(id) {
-  const res = await fetch(`${API_URL}/api/products/${id}`)
-  return res.json();
+  return fetchReadJson(`${API_URL}/api/products/${id}`)
 }
 
 export async function getMyProducts(token) {
@@ -209,13 +277,11 @@ export async function createReview(orderId, rating, comment, type, token) {
 }
 
 export async function getProductReviews(productId) {
-  const res = await fetch(`${API_URL}/api/review/product/${productId}`)
-  return res.json();
+  return fetchReadJson(`${API_URL}/api/review/product/${productId}`)
 }
 
 export async function getUserReviews(userId) {
-  const res = await fetch(`${API_URL}/api/review/user/${userId}`)
-  return res.json();
+  return fetchReadJson(`${API_URL}/api/review/user/${userId}`)
 }
 
 export async function getAvailableDeliveryJobs(filters = {}) {

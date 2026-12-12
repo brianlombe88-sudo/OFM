@@ -20,7 +20,7 @@ function SkeletonGrid({ count }) {
   )
 }
 
-export default function ProductCatalog({ compact = false }) {
+export default function ProductCatalog({ compact = false, onProductsLoaded }) {
   const [searchParams, setSearchParams] = useSearchParams()
   const [query, setQuery] = useState(searchParams.get('q') || '')
   const [category, setCategory] = useState(searchParams.get('category') || '')
@@ -36,15 +36,20 @@ export default function ProductCatalog({ compact = false }) {
   const [reload, setReload] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [categoriesError, setCategoriesError] = useState('')
   const limit = compact ? 8 : 20
 
   useEffect(() => {
     let active = true
     getCategories().then(data => {
-      if (active && Array.isArray(data.categories) && data.categories.length) setCategories(data.categories)
-    }).catch(() => {})
+      if (!active) return
+      if (Array.isArray(data.categories) && data.categories.length) setCategories(data.categories)
+      setCategoriesError(data.message || '')
+    }).catch(requestError => {
+      if (active) setCategoriesError(requestError.message || 'Category filters could not be loaded.')
+    })
     return () => { active = false }
-  }, [])
+  }, [reload])
 
   useEffect(() => {
     let active = true
@@ -65,8 +70,10 @@ export default function ProductCatalog({ compact = false }) {
         })
         if (data.message && !Array.isArray(data.products)) throw new Error(data.message)
         if (active) {
-          setProducts(data.products || [])
+          const nextProducts = data.products || []
+          setProducts(nextProducts)
           setTotal(Number(data.total) || 0)
+          onProductsLoaded?.(nextProducts)
         }
       } catch (requestError) {
         if (active) {
@@ -80,7 +87,7 @@ export default function ProductCatalog({ compact = false }) {
     }
     load()
     return () => { active = false }
-  }, [query, category, currency, sort, minPrice, maxPrice, province, page, limit, reload])
+  }, [query, category, currency, sort, minPrice, maxPrice, province, page, limit, reload, onProductsLoaded])
 
   function syncUrl(next) {
     const params = new URLSearchParams()
@@ -170,6 +177,7 @@ export default function ProductCatalog({ compact = false }) {
           <div className="col-12 col-sm-6 col-xl-2"><input className="form-control catalog-filter-input" aria-label="Filter by province" placeholder="Province" value={province} onChange={event => changeFilter('province', event.target.value)} /></div>
         </div>
       </div>
+      {categoriesError && <p className="catalog-category-error" role="status">Category filters could not be refreshed. Common category options remain available.</p>}
 
       <div className="catalog-result-line">
         <span>{loading ? 'Finding fresh listings…' : `${total} ${total === 1 ? 'listing' : 'listings'}${currency ? ` · ${currency}` : ''}`}</span>

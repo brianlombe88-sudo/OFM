@@ -1,12 +1,18 @@
-import React, { useState } from 'react'
+import React, { useCallback, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import ProductCatalog from '../components/ProductCatalog'
+import { formatCurrency, getProductCurrency } from '../utils/currency'
 
 const categories = ['Vegetables', 'Fruits', 'Grains', 'Tubers', 'Poultry', 'Dairy']
 
 export default function Home() {
   const [search, setSearch] = useState('')
+  const [featuredProduct, setFeaturedProduct] = useState(null)
   const navigate = useNavigate()
+
+  const updateFeaturedProduct = useCallback(products => {
+    setFeaturedProduct(products[0] || null)
+  }, [])
 
   function submitSearch(event) {
     event.preventDefault()
@@ -20,11 +26,14 @@ export default function Home() {
         <div className="hero-inner">
           <div className="hero-copy">
             <div className="hero-eyebrow">Good food begins at the farm</div>
-            <h1 className="hero-title">A closer connection<br />to <em>what grows.</em></h1>
+            <h1 className="hero-title">Fresh from the farm.<br /><em>Closer to everyone.</em></h1>
             <p className="hero-description">
-              Discover fresh produce listed by farmers and marketeers. Browse local harvests,
-              compare original listing prices, and buy with confidence.
+              Discover fresh produce, connect with farmers and marketeers, and bring better trade closer to home.
             </p>
+            <div className="hero-actions">
+              <Link to="/market" className="hero-primary-action">Explore Marketplace</Link>
+              <Link to="/register?role=farmer" className="hero-secondary-action">Start Selling <span aria-hidden="true">→</span></Link>
+            </div>
             <form className="hero-search" role="search" onSubmit={submitSearch}>
               <input
                 type="search"
@@ -35,13 +44,23 @@ export default function Home() {
               />
               <button type="submit">Explore produce</button>
             </form>
-            <div className="hero-note"><span>●</span> Open marketplace · No account needed to browse</div>
+            <div className="hero-note"><span aria-hidden="true">●</span> Open marketplace · No account needed to browse</div>
           </div>
-          <aside className="hero-aside" aria-label="Marketplace information">
-            <div className="hero-aside-label">Rooted in good trade</div>
-            <div className="hero-aside-title">A fairer way to bring harvests to market.</div>
-            <div className="hero-aside-row"><span>Browse independently</span><strong>Always open</strong></div>
-            <div className="hero-aside-row"><span>Seller-set listing currency</span><strong>No conversion</strong></div>
+          <aside
+            className="hero-showcase"
+            aria-label={featuredProduct ? 'A real listing from the OFM marketplace' : 'OFM marketplace preview'}
+          >
+            {featuredProduct?.images?.[0]
+              ? <img className="hero-showcase-image" src={featuredProduct.images[0]} alt={featuredProduct.title} fetchPriority="high" />
+              : <div className="hero-showcase-placeholder" aria-hidden="true"><span>OFM</span></div>}
+            <div className="hero-showcase-caption">
+              <div>
+                <span className="hero-showcase-label">{featuredProduct ? 'From the marketplace' : 'The OFM marketplace'}</span>
+                <strong>{featuredProduct?.title || 'Real harvests. Direct connections.'}</strong>
+                {featuredProduct && <span>{formatCurrency(featuredProduct.price, getProductCurrency(featuredProduct))} · {featuredProduct.unit || 'unit'}</span>}
+              </div>
+              {featuredProduct && <Link to={`/product/${featuredProduct._id}`} aria-label={`View ${featuredProduct.title}`}>View listing <span aria-hidden="true">↗</span></Link>}
+            </div>
           </aside>
         </div>
       </section>
@@ -56,7 +75,7 @@ export default function Home() {
         </div>
       </nav>
 
-      <ProductCatalog compact />
+      <ProductCatalog compact onProductsLoaded={updateFeaturedProduct} />
 
       <section className="home-benefits" aria-label="Why use OFM">
         <article className="home-benefit">

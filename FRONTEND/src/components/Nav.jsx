@@ -71,6 +71,7 @@ export default function Nav() {
         <button
           type="button"
           className="mobile-nav-toggle"
+          aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
           aria-expanded={menuOpen}
           aria-controls="mobile-navigation"
           onClick={() => setMenuOpen(open => !open)}
