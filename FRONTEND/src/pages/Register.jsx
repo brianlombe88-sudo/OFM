@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { register, waitForBackend } from '../api'
+import { register } from '../api'
 import CurrencySelect from '../components/CurrencySelect'
 import { DEFAULT_SELLER_CURRENCY } from '../utils/currency'
 
@@ -27,7 +27,6 @@ export default function Register() {
   })
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
-  const [connectionMessage, setConnectionMessage] = useState('')
   const navigate = useNavigate()
   const isSeller = ['farmer', 'marketeer'].includes(form.role)
 
@@ -40,9 +39,6 @@ export default function Register() {
     setSaving(true)
     setError('')
     try {
-      setConnectionMessage('')
-      await waitForBackend(setConnectionMessage)
-      setConnectionMessage('Creating your account…')
       const { role, ...details } = form
       const result = await register({ ...details, role })
       if (!result.token) throw new Error(result.message || 'Registration failed.')
@@ -53,7 +49,6 @@ export default function Register() {
       setError(requestError.message || 'Registration failed.')
     } finally {
       setSaving(false)
-      setConnectionMessage('')
     }
   }
 
@@ -74,7 +69,6 @@ export default function Register() {
           <h2>Join the market</h2>
           <p className="mb-6 text-sm leading-6 text-gray-600">Tell us a little about yourself to get started.</p>
           {error && <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
-          {connectionMessage && <p role="status" aria-live="polite" className="mb-4 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-900">{connectionMessage}</p>}
           <label>Name<input className="form-control" name="name" value={form.name} onChange={update} required autoComplete="name" /></label>
           <label>Email<input className="form-control" name="email" type="email" value={form.email} onChange={update} required autoComplete="email" /></label>
           <label>Phone<input className="form-control" name="phone" type="tel" value={form.phone} onChange={update} required autoComplete="tel" /></label>
@@ -87,7 +81,7 @@ export default function Register() {
           {isSeller && <label>Default listing currency
             <CurrencySelect value={form.defaultCurrency} onChange={update} />
           </label>}
-          <button type="submit" className="btn-primary mt-2 w-full" disabled={saving}>{saving ? connectionMessage || 'Connecting…' : 'Create account'}</button>
+          <button type="submit" className="btn-primary mt-2 w-full" disabled={saving}>{saving ? 'Creating account…' : 'Create account'}</button>
           <p className="mt-5 text-center text-sm text-gray-600">Already a member? <Link to="/login" className="font-bold text-green-800">Sign in</Link></p>
         </form>
       </section>

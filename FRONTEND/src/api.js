@@ -12,11 +12,10 @@ const BACKEND_RETRY_DELAY_MS = 2500
 
 const delay = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds))
 
-export async function waitForBackend(onWaking = () => {}) {
+export async function waitForBackend() {
   if (!IS_RENDER_BACKEND) return
 
   const deadline = Date.now() + BACKEND_WAKE_TIMEOUT_MS
-  let waking = false
 
   while (Date.now() < deadline) {
     const controller = new AbortController()
@@ -39,15 +38,11 @@ export async function waitForBackend(onWaking = () => {}) {
       throw new Error(`OFM could not connect to its service (HTTP ${response.status}).`)
     }
 
-    if (!waking) {
-      waking = true
-      onWaking('The marketplace is waking from idle. This can take about a minute; keep this page open.')
-    }
     if (Date.now() >= deadline) break
     await delay(BACKEND_RETRY_DELAY_MS)
   }
 
-  throw new Error('The marketplace is taking longer than expected to wake up. Please wait a moment and try again.')
+  throw new Error('The marketplace is unavailable right now. Please try again shortly.')
 }
 
 async function submitAuthRequest(path, data) {

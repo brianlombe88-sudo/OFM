@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { login, waitForBackend } from '../api'
+import { login } from '../api'
 
 const dashboardForRole = {
   buyer: '/buyer-dashboard',
@@ -15,7 +15,6 @@ export default function Login() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [working, setWorking] = useState(false)
-  const [connectionMessage, setConnectionMessage] = useState('')
   const navigate = useNavigate()
 
   async function submit(event) {
@@ -23,9 +22,6 @@ export default function Login() {
     setWorking(true)
     setError('')
     try {
-      setConnectionMessage('')
-      await waitForBackend(setConnectionMessage)
-      setConnectionMessage('Signing in…')
       const result = await login({ email, password })
       if (!result.token) throw new Error(result.message || 'Login failed.')
       localStorage.setItem('fm_token', result.token)
@@ -35,7 +31,6 @@ export default function Login() {
       setError(requestError.message || 'Login failed. Please try again.')
     } finally {
       setWorking(false)
-      setConnectionMessage('')
     }
   }
 
@@ -56,10 +51,9 @@ export default function Login() {
           <h2>Sign in to OFM</h2>
           <p className="mb-6 text-sm leading-6 text-gray-600">Continue to your marketplace workspace.</p>
           {error && <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
-          {connectionMessage && <p role="status" aria-live="polite" className="mb-4 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-900">{connectionMessage}</p>}
           <label>Email<input className="form-control" type="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} required /></label>
           <label>Password<input className="form-control" type="password" autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} required /></label>
-          <button type="submit" className="btn-primary mt-2 w-full" disabled={working}>{working ? connectionMessage || 'Connecting…' : 'Sign in'}</button>
+          <button type="submit" className="btn-primary mt-2 w-full" disabled={working}>{working ? 'Signing in…' : 'Sign in'}</button>
           <p className="mt-5 text-center text-sm text-gray-600">New to OFM? <Link to="/register" className="font-bold text-green-800">Create an account</Link></p>
         </form>
       </section>
