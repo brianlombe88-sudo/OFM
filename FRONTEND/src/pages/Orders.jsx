@@ -75,8 +75,8 @@ export default function Orders() {
   if (!token) return <p className="text-center py-8">Please log in to view orders</p>
 
   return (
-    <div className="page-shell">
-      <h1 className="text-4xl font-bold mb-8">📋 My Orders</h1>
+    <div className="page-shell orders-page">
+      <header className="orders-page-heading"><p className="section-kicker">Your marketplace activity</p><h1 className="display-heading text-4xl sm:text-5xl">Orders & purchases</h1><p>Keep track of purchases and sales from one place.</p></header>
 
       {/* Filter Tabs */}
       <div className="flex gap-4 mb-8 border-b">
@@ -120,7 +120,7 @@ export default function Orders() {
       ) : (
         <div className="space-y-4">
           {orders.map((order) => (
-            <div key={order._id} className="bg-white p-6 rounded-lg shadow-md hover:shadow-lg transition">
+            <div key={order._id} className="order-card bg-white p-6 rounded-lg shadow-md hover:shadow-lg transition">
               <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-4">
                 <div>
                   <p className="text-sm text-gray-600 mb-1">Order ID</p>
