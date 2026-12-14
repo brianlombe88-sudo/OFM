@@ -53,7 +53,7 @@ export default function AdminDashboard() {
   if (loading) return <div className="dashboard-shell"><div className="dashboard-loading">Loading OFM administration…</div></div>
 
   return (
-    <div className="dashboard-shell space-y-7">
+    <div className="dashboard-shell admin-workspace space-y-7">
       <header className="dashboard-hero">
         <div><p className="section-kicker !text-green-100">OFM administration</p><h1>Marketplace overview</h1><p>Live totals and recent platform activity from the database.</p></div>
       </header>
