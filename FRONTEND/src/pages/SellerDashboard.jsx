@@ -10,6 +10,7 @@ import {
   updateProduct
 } from '../api'
 import CurrencySelect from '../components/CurrencySelect'
+import Icon from '../components/Icon'
 import { DEFAULT_SELLER_CURRENCY, formatCurrency, groupAmountsByCurrency, getProductCurrency } from '../utils/currency'
 
 const CATEGORIES = ['Grains', 'Vegetables', 'Fruits', 'Tubers', 'Livestock', 'Poultry', 'Eggs', 'Dairy', 'Other']
@@ -259,7 +260,7 @@ export default function SellerDashboard() {
         <div>
           <p className="mb-2 text-sm font-semibold uppercase tracking-[0.18em] text-green-200">Our Farm Market · Seller space</p>
           <h1 className="text-3xl font-extrabold sm:text-4xl">Good day, {user.name?.split(' ')[0] || 'farmer'} 👋</h1>
-          <p className="mt-2 max-w-xl text-green-100">Keep your harvest, orders, and sales moving from one simple place.</p>
+          <p className="mt-2 max-w-xl text-green-100">Manage listings and orders.</p>
         </div>
         <button type="button" onClick={openNewProduct} className="shrink-0 rounded-xl bg-lime-300 px-5 py-3 font-bold text-green-950 shadow transition hover:bg-lime-200">＋ Add a product</button>
       </header>
@@ -268,10 +269,10 @@ export default function SellerDashboard() {
       {loadError && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{loadError} <button type="button" onClick={loadDashboard} className="ml-2 !bg-transparent !p-0 font-bold text-red-800 underline">Try again</button></div>}
 
       <section aria-label="Sales overview" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Orders received" value={stats.totalOrders} detail={`${stats.pendingOrders} need attention`} icon="📦" />
-        <StatCard label="Active listings" value={stats.activeListings} detail={`${products.length} products total`} icon="🌱" />
-        <StatCard label="Delivered sales" value={stats.revenue.length ? stats.revenue.map(item => formatCurrency(item.amount, item.currency)).join(' · ') : formatCurrency(0, accountCurrency)} detail="Grouped by original listing currency" icon="💰" />
-        <StatCard label="Seller rating" value={Number(user.rating || 0).toFixed(1)} detail="Average buyer rating" icon="⭐" />
+        <StatCard label="Orders received" value={stats.totalOrders} detail={`${stats.pendingOrders} need attention`} icon="package" />
+        <StatCard label="Active listings" value={stats.activeListings} detail={`${products.length} products total`} icon="leaf" />
+        <StatCard label="Delivered sales" value={stats.revenue.length ? stats.revenue.map(item => formatCurrency(item.amount, item.currency)).join(' · ') : formatCurrency(0, accountCurrency)} detail="Grouped by original listing currency" icon="wallet" />
+        <StatCard label="Seller rating" value={Number(user.rating || 0).toFixed(1)} detail="Average buyer rating" icon="star" />
       </section>
 
       <section className="dashboard-panel flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -307,7 +308,7 @@ export default function SellerDashboard() {
             <div className="sm:col-span-2">
               <span className="text-sm font-semibold text-gray-700">Product photo</span>
               <div className="mt-2 flex flex-wrap items-center gap-4 rounded-xl border border-dashed border-gray-300 p-4">
-                {form.images?.[0] ? <img src={form.images[0]} alt="Product preview" className="h-24 w-24 rounded-lg object-cover" /> : <div className="flex h-24 w-24 items-center justify-center rounded-lg bg-green-50 text-3xl">🌾</div>}
+                {form.images?.[0] ? <img src={form.images[0]} alt="Product preview" className="h-24 w-24 rounded-lg object-cover" /> : <div className="flex h-24 w-24 items-center justify-center rounded-lg bg-green-50 text-green-800"><Icon name="image" size={30}/></div>}
                 <div className="min-w-0 flex-1"><p className="text-sm text-gray-600">Choose a clear photo of your produce. Images are resized before saving.</p><label className="mt-2 inline-flex cursor-pointer rounded-lg border border-green-700 px-3 py-2 text-sm font-bold text-green-800 hover:bg-green-50">{imageBusy ? 'Preparing photo…' : 'Choose image'}<input type="file" accept="image/*" onChange={selectImage} disabled={imageBusy} className="sr-only" /></label>{form.images?.length > 0 && <button type="button" onClick={() => setForm(current => ({ ...current, images: [] }))} className="ml-3 !bg-transparent !p-0 text-sm text-red-700 underline">Remove photo</button>}</div>
               </div>
             </div>
@@ -334,11 +335,11 @@ export default function SellerDashboard() {
           return <tr key={order._id} className="border-b last:border-0 hover:bg-gray-50"><td className="px-3 py-4 font-mono font-bold">#{order._id.slice(-6).toUpperCase()}</td><td className="px-3 py-4 font-semibold">{order.product?.title || 'Farm product'}<div className="font-normal text-gray-500">{order.quantity} {order.product?.unit || 'units'}</div></td><td className="px-3 py-4">{order.buyer?.name || 'Buyer'}</td><td className="px-3 py-4 font-bold">{formatCurrency(order.subtotal || order.totalAmount, order.currency || order.product?.currency)}</td><td className="px-3 py-4 text-gray-600">{order.createdAt ? new Date(order.createdAt).toLocaleDateString() : '—'}</td><td className="px-3 py-4"><select aria-label={`Update status for order ${order._id.slice(-6)}`} value={order.status} onChange={event => changeOrderStatus(order, event.target.value)} className="!mt-0 !w-auto min-w-32 rounded-full border-green-200 bg-green-50 py-1 text-xs font-bold capitalize text-green-900"><option value={order.status}>{order.status}</option>{nextStatuses.map(status => <option key={status} value={status}>{status}</option>)}</select></td></tr>
         })}</tbody></table></div>}
       </section>
-      <footer className="flex flex-col items-start justify-between gap-3 rounded-2xl bg-amber-50 p-5 text-sm text-amber-950 sm:flex-row sm:items-center"><p><strong>Growing tip:</strong> Clear photos and up-to-date stock help buyers order with confidence.</p><span className="font-semibold">Account: {user.role}</span></footer>
+      <footer className="flex flex-col items-start justify-between gap-3 rounded-2xl bg-amber-50 p-5 text-sm text-amber-950 sm:flex-row sm:items-center"><p><strong>Tip:</strong> Keep photos and stock current.</p><span className="font-semibold">Account: {user.role}</span></footer>
     </div>
   )
 }
 
 function StatCard({ label, value, detail, icon }) {
-  return <article className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm sm:p-5"><div className="flex items-center justify-between"><p className="text-sm font-semibold text-gray-600">{label}</p><span className="text-xl" aria-hidden="true">{icon}</span></div><p className="mt-3 break-words text-2xl font-extrabold text-gray-900 sm:text-3xl">{value}</p><p className="mt-1 text-xs text-gray-500">{detail}</p></article>
+  return <article className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm sm:p-5"><div className="flex items-center justify-between"><p className="text-sm font-semibold text-gray-600">{label}</p><Icon name={icon} size={21} className="text-green-700" aria-hidden="true"/></div><p className="mt-3 break-words text-2xl font-extrabold text-gray-900 sm:text-3xl">{value}</p><p className="mt-1 text-xs text-gray-500">{detail}</p></article>
 }
