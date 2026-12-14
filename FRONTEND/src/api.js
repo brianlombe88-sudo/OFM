@@ -327,3 +327,8 @@ export async function getAdminProducts(token, page = 1) {
     headers: { Authorization: `Bearer ${token}` }
   }).then(res => res.json())
 }
+
+// Public community counts for the marketplace landing page
+export async function getCommunityStats() {
+  return fetchReadJson(`${API_URL}/api/community/stats`)
+}
