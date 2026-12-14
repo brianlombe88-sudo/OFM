@@ -84,10 +84,6 @@ export default function Home() {
         </nav>
       </section>
 
-      <div className="premium-listings-intro">
-        <div><p className="section-kicker">Listed by real sellers</p><h2 className="display-heading">Fresh from the marketplace.</h2><p>Browse available produce and compare each listing in the seller’s original currency.</p></div>
-        <Link to="/market" className="btn-secondary">Browse all listings <span aria-hidden="true">→</span></Link>
-      </div>
       <ProductCatalog compact onProductsLoaded={updateFeaturedProduct} />
 
       <section className="home-benefits premium-benefits" aria-label="How OFM works">
