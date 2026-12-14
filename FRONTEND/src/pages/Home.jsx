@@ -40,7 +40,7 @@ export default function Home() {
     <section className="community-strip" aria-label="OFM community">
       {statItems.map(item => <div className="community-stat" key={item.label}><Icon name={item.icon} size={23}/><div><strong>{stats ? Number(item.value || 0).toLocaleString() : '—'}</strong><span>{item.label}</span></div></div>)}
     </section>
-    <section className="social-categories"><div className="social-section-head"><h2>Explore categories</h2><Link to="/market">See all</Link></div><div className="social-category-row">{categories.map((category, index) => <Link key={category} to={`/market?category=${encodeURIComponent(category)}`} className="social-category"><span>{['🥬','🍊','🌾','🥔','🐓','🥛'][index]}</span><strong>{category}</strong></Link>)}</div></section>
+    <section className="social-categories"><div className="social-section-head"><h2>Explore categories</h2><Link to="/market">See all</Link></div><div className="social-category-row">{categories.map((category, index) => <Link key={category} to={`/market?category=${encodeURIComponent(category)}`} className="social-category"><span><Icon name={['leaf','apple','wheat','carrot','egg','milk'][index]} size={27}/></span><strong>{category}</strong></Link>)}</div></section>
     <ProductCatalog compact onProductsLoaded={updateFeaturedProduct}/>
     <section className="social-join"><div><h2>Grow with OFM</h2><p>Join farmers, buyers and transporters trading in one place.</p></div><Link to="/register">Create account <Icon name="plus" size={18}/></Link></section>
   </div>
