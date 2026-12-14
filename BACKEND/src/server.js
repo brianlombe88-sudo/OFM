@@ -56,7 +56,7 @@ app.get('/api/community/stats', async (req, res) => {
   try {
     const User = require('./models/User');
     const [farmers, buyers, transporters] = await Promise.all([
-      User.countDocuments({ role: { $in: ['farmer', 'marketeer'] }, isActive: true }),
+      User.countDocuments({ role: 'farmer', isActive: true }),
       User.countDocuments({ role: 'buyer', isActive: true }),
       User.countDocuments({ role: 'transporter', isActive: true })
     ]);
