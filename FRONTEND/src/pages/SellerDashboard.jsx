@@ -254,7 +254,7 @@ export default function SellerDashboard() {
   if (!user || !['farmer', 'marketeer', 'admin'].includes(user.role)) return null
 
   return (
-    <div className="dashboard-shell space-y-8">
+    <div className="dashboard-shell seller-workspace space-y-8">
       <header className="dashboard-hero">
         <div>
           <p className="mb-2 text-sm font-semibold uppercase tracking-[0.18em] text-green-200">Our Farm Market · Seller space</p>
