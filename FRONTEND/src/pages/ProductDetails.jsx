@@ -73,7 +73,7 @@ export default function ProductDetails() {
     }
   }
 
-  if (loading) return <div className="page-shell"><div className="dashboard-loading">Loading product details…</div></div>
+  if (loading) return <div className="page-shell product-detail-page"><div className="dashboard-loading">Loading product details…</div></div>
   if (error || !product) return <div className="page-shell"><div className="catalog-state" role="alert">{error || 'Product not found.'}<p><Link className="btn-secondary" to="/market">Back to marketplace</Link></p></div></div>
 
   const currency = getProductCurrency(product)
@@ -86,15 +86,15 @@ export default function ProductDetails() {
   return (
     <div className="page-shell">
       <Link to="/market" className="mb-5 inline-flex font-semibold text-green-800 hover:underline">← Marketplace</Link>
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(360px,.9fr)]">
-        <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
+      <div className="product-detail-layout grid gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(360px,.9fr)]">
+        <div className="product-gallery overflow-hidden rounded-2xl border border-gray-200 bg-white">
           {product.images?.[0]
             ? <img src={product.images[0]} alt={product.title} className="aspect-[1.2] w-full object-cover" />
             : <div className="product-card-placeholder aspect-[1.2] text-5xl">OFM</div>}
           {product.images?.length > 1 && <div className="grid grid-cols-4 gap-2 p-3">{product.images.slice(1, 5).map((image, index) => <img key={`${image}-${index}`} src={image} alt={`${product.title} view ${index + 2}`} className="aspect-square w-full rounded-lg object-cover" />)}</div>}
         </div>
 
-        <section>
+        <section className="product-detail-info">
           <div className="section-kicker">{product.category || 'Farm produce'}</div>
           <h1 className="display-heading mt-2 text-4xl text-gray-900 sm:text-5xl">{product.title}</h1>
           <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-gray-600">
@@ -103,7 +103,7 @@ export default function ProductDetails() {
           </div>
           <p className="mt-6 whitespace-pre-line leading-7 text-gray-700">{product.description || 'The seller has not added a description yet.'}</p>
 
-          <div className="surface-card mt-7 p-5 sm:p-7">
+          <div className="surface-card product-purchase-card mt-7 p-5 sm:p-7">
             <div className="flex flex-wrap items-start justify-between gap-4 border-b border-gray-100 pb-5">
               <div>
                 <p className="text-sm text-gray-500">Price per {product.unit || 'unit'}</p>
@@ -140,7 +140,7 @@ export default function ProductDetails() {
         </section>
       </div>
 
-      <section className="mt-12 border-t border-gray-200 pt-8">
+      <section className="product-reviews mt-12 border-t border-gray-200 pt-8">
         <p className="section-kicker">Buyer feedback</p>
         <h2 className="display-heading mb-5 text-3xl">Product reviews</h2>
         {reviewsLoading ? <p className="text-gray-500">Loading reviews…</p> : reviews.length ? (
