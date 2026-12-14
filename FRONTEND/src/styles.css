@@ -1508,3 +1508,25 @@ button, .btn-primary, .btn-secondary, .hero-primary-action, .hero-secondary-acti
   .brand-mark > span:last-child { max-width:150px; overflow:hidden; text-overflow:ellipsis; }
   .product-grid { grid-template-columns:1fr; }
 }
+
+
+/* Role-specific workspace identities */
+.seller-workspace .dashboard-hero { background:radial-gradient(ellipse at 88% 12%,rgb(223 201 145 / 20%),transparent 30%),linear-gradient(118deg,#143a28,#4b7049); }
+.buyer-workspace .dashboard-hero { background:radial-gradient(ellipse at 88% 12%,rgb(207 220 181 / 20%),transparent 30%),linear-gradient(118deg,#1b4731,#63805a); }
+.transporter-workspace .dashboard-hero { background:radial-gradient(ellipse at 88% 12%,rgb(207 222 211 / 18%),transparent 30%),linear-gradient(118deg,#173d3a,#47736a); }
+.admin-workspace .dashboard-hero { background:radial-gradient(ellipse at 88% 12%,rgb(215 193 146 / 18%),transparent 30%),linear-gradient(118deg,#142c24,#344d3d); }
+.seller-workspace > section, .buyer-workspace > section, .transporter-workspace > section, .admin-workspace > section { scroll-margin-top:100px; }
+.seller-workspace .dashboard-stat, .buyer-workspace .dashboard-stat, .transporter-workspace .dashboard-stat, .admin-workspace .dashboard-stat { min-width:0; }
+.seller-workspace .dashboard-panel, .buyer-workspace .dashboard-panel, .transporter-workspace .dashboard-panel, .admin-workspace .dashboard-panel { background:var(--paper); }
+.seller-workspace input, .seller-workspace select, .seller-workspace textarea,
+.buyer-workspace input, .buyer-workspace select, .buyer-workspace textarea,
+.transporter-workspace input, .transporter-workspace select, .transporter-workspace textarea,
+.admin-workspace input, .admin-workspace select, .admin-workspace textarea { max-width:100%; }
+.seller-workspace table, .buyer-workspace table, .transporter-workspace table, .admin-workspace table { font-variant-numeric:tabular-nums; }
+.seller-workspace button, .buyer-workspace button, .transporter-workspace button, .admin-workspace button { min-height:40px; }
+.seller-workspace .dashboard-hero h1, .buyer-workspace .dashboard-hero h1, .transporter-workspace .dashboard-hero h1, .admin-workspace .dashboard-hero h1 { position:relative; z-index:1; }
+.seller-workspace .dashboard-hero > div, .buyer-workspace .dashboard-hero > div, .transporter-workspace .dashboard-hero > div, .admin-workspace .dashboard-hero > div { position:relative; z-index:1; }
+@media (max-width:760px) {
+  .seller-workspace > section, .buyer-workspace > section, .transporter-workspace > section, .admin-workspace > section { min-width:0; }
+  .seller-workspace .dashboard-hero button, .buyer-workspace .dashboard-hero a, .transporter-workspace .dashboard-hero a, .admin-workspace .dashboard-hero a { width:100%; }
+}
