@@ -46,19 +46,33 @@ export async function waitForBackend() {
 }
 
 async function submitAuthRequest(path, data) {
+  // Render's free service may sleep after inactivity. Wake it before sending
+  // login or registration requests so the first POST is not lost.
+  await waitForBackend()
+
+  const sendRequest = () => fetch(`${API_URL}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data)
+  })
+
   let response
   try {
-    response = await fetch(`${API_URL}${path}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    })
+    response = await sendRequest()
   } catch (error) {
     if (error instanceof TypeError && IS_LOCAL_BACKEND) {
       throw new Error('The local OFM backend is not reachable. Start the backend, or sign in at https://ofm-nine.vercel.app/login.')
     }
-    throw error
+    if (!IS_RENDER_BACKEND) throw error
+    await waitForBackend()
+    response = await sendRequest()
   }
+
+  if (IS_RENDER_BACKEND && [502, 503, 504].includes(response.status)) {
+    await waitForBackend()
+    response = await sendRequest()
+  }
+
   return response.json()
 }
 
