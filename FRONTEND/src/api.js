@@ -46,10 +46,8 @@ export async function waitForBackend() {
 }
 
 async function submitAuthRequest(path, data) {
-  // Render's free service may sleep after inactivity. Wake it before sending
-  // login or registration requests so the first POST is not lost.
-  await waitForBackend()
-
+  // Send authentication immediately. A separate health-check request before
+  // login/register can stall on mobile browsers while Render wakes from idle.
   const sendRequest = () => fetch(`${API_URL}${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
