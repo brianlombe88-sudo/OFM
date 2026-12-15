@@ -45,33 +45,52 @@ export async function waitForBackend() {
   throw new Error('The marketplace is unavailable right now. Please try again shortly.')
 }
 
-async function submitAuthRequest(path, data) {
-  // Send authentication immediately. A separate health-check request before
-  // login/register can stall on mobile browsers while Render wakes from idle.
-  const sendRequest = () => fetch(`${API_URL}${path}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data)
-  })
+async function sendAuthRequest(path, data, timeoutMs) {
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), timeoutMs)
 
-  let response
   try {
-    response = await sendRequest()
-  } catch (error) {
-    if (error instanceof TypeError && IS_LOCAL_BACKEND) {
-      throw new Error('The local OFM backend is not reachable. Start the backend, or sign in at https://ofm-nine.vercel.app/login.')
+    return await fetch(`${API_URL}${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+      signal: controller.signal
+    })
+  } finally {
+    clearTimeout(timeout)
+  }
+}
+
+async function submitAuthRequest(path, data) {
+  try {
+    // Bound the first attempt so a sleeping or unreachable backend cannot
+    // leave the sign-in/register button spinning indefinitely.
+    let response
+    try {
+      response = await sendAuthRequest(path, data, 12000)
+    } catch (error) {
+      if (error instanceof TypeError && IS_LOCAL_BACKEND) {
+        throw new Error('The local OFM backend is not reachable. Start the backend, or sign in at https://ofm-nine.vercel.app/login.')
+      }
+      if (!IS_RENDER_BACKEND) throw error
+
+      // A timeout/network failure may mean Render is still waking up.
+      await waitForBackend()
+      response = await sendAuthRequest(path, data, 20000)
     }
-    if (!IS_RENDER_BACKEND) throw error
-    await waitForBackend()
-    response = await sendRequest()
-  }
 
-  if (IS_RENDER_BACKEND && [502, 503, 504].includes(response.status)) {
-    await waitForBackend()
-    response = await sendRequest()
-  }
+    if (IS_RENDER_BACKEND && [502, 503, 504].includes(response.status)) {
+      await waitForBackend()
+      response = await sendAuthRequest(path, data, 20000)
+    }
 
-  return response.json()
+    return await response.json()
+  } catch (error) {
+    if (error.name === 'AbortError') {
+      throw new Error('The OFM server did not respond in time. Please try again.')
+    }
+    throw error
+  }
 }
 
 async function fetchReadJson(url, options = {}) {
