@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { addToCart as apiAddToCart, createOrder, getProduct, getProductReviews } from '../api'
+import { addToCart as apiAddToCart, createOrder, getProduct, getProductReviews, trackAnalyticsEvent } from '../api'
 import { formatCurrency, getProductCurrency } from '../utils/currency'
 
 function locationLabel(location = {}) {
@@ -29,6 +29,7 @@ export default function ProductDetails() {
         const result = await getProduct(id)
         if (!result.product) throw new Error(result.message || 'Product not found.')
         if (active) setProduct(result.product)
+        trackAnalyticsEvent({ type: 'product_view', productId: id })
       } catch (requestError) {
         if (active) setError(requestError.message || 'Could not load this product.')
       } finally {
