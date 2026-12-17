@@ -23,7 +23,7 @@ jobs:
             BACKEND/package-lock.json
             FRONTEND/package-lock.json
       - name: Install backend dependencies
-        run: npm ci
+        run: npm install
         working-directory: BACKEND
       - name: Run backend tests
         run: npm test
