@@ -20,8 +20,7 @@ export default function SellerProfile() {
       if (active) {
         setProfile(data.user);
         setProducts(data.products || []);
-        const me = JSON.parse(localStorage.getItem('fm_user') || 'null');
-        setFollowing(Boolean(me?.id && data.user.followers?.some(follower => String(follower) === String(me.id))));
+        setFollowing(Boolean(data.user.isFollowing));
       }
     }).catch(err => { if (active) setError(err.message || 'Unable to load this profile.'); })
       .finally(() => { if (active) setLoading(false); });
@@ -60,7 +59,7 @@ export default function SellerProfile() {
       </div>
       {profile.role !== 'buyer' && <button type="button" className="btn-primary" onClick={toggleFollow} disabled={busy}>{busy ? 'Saving…' : following ? 'Following' : 'Follow farmer'}</button>}
     </section>
-    <div className="seller-profile-stats"><div><strong>{profile.followerCount || 0}</strong><span>Followers</span></div><div><strong>{Number(profile.rating || 0).toFixed(1)} ★</strong><span>Rating</span></div><div><strong>{profile.completedTransactions || 0}</strong><span>Completed orders</span></div></div>
+    <div className="seller-profile-stats"><div><strong>{profile.followerCount || 0}</strong><span>Followers</span></div><div><strong>{profile.totalLikes || 0}</strong><span>Product likes</span></div><div><strong>{Number(profile.rating || 0).toFixed(1)} ★</strong><span>Rating</span></div><div><strong>{profile.completedTransactions || 0}</strong><span>Completed orders</span></div></div>
     <section className="seller-profile-listings"><div className="catalog-heading-row"><div><p className="section-kicker">From this seller</p><h2 className="catalog-title">Available listings</h2></div></div>
       {products.length ? <div className="product-grid">{products.map(product => <ProductCard key={product._id} product={{ ...product, seller: { ...profile, _id: id } }} />)}</div> : <p>This seller has no available listings yet.</p>}
     </section>
