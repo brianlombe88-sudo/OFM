@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
-import { getOrders } from '../api'
+import { getOrders, createReview } from '../api'
 import { formatCurrency } from '../utils/currency'
 
 export default function Orders() {
@@ -8,6 +8,11 @@ export default function Orders() {
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
   const [filterRole, setFilterRole] = useState('buyer')
+  const [reviewOrderId, setReviewOrderId] = useState(null)
+  const [reviewRating, setReviewRating] = useState(5)
+  const [reviewComment, setReviewComment] = useState('')
+  const [reviewTags, setReviewTags] = useState([])
+  const [reviewBusy, setReviewBusy] = useState(false)
 
   const token = localStorage.getItem('fm_token')
 
@@ -28,6 +33,20 @@ export default function Orders() {
       console.error('Failed to load orders:', error)
     }
     setLoading(false)
+  }
+
+  async function submitReview(event) {
+    event.preventDefault()
+    setReviewBusy(true)
+    try {
+      const result = await createReview(reviewOrderId, reviewRating, reviewComment, 'product', token, reviewTags)
+      if (!result.review) throw new Error(result.message || 'Could not submit review.')
+      setReviewOrderId(null)
+      setReviewComment('')
+      setReviewTags([])
+      await loadOrders()
+    } catch (error) { window.alert(error.message || 'Could not submit review.') }
+    finally { setReviewBusy(false) }
   }
 
   const getStatusColor = (status) => {
@@ -208,6 +227,15 @@ export default function Orders() {
                   </button>
                 )}
               </div>
+              {reviewOrderId === order._id && <form onSubmit={submitReview} className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
+                <h4 className="font-bold text-gray-900">How was this order?</h4>
+                <label className="mt-3 block text-sm font-semibold">Rating
+                  <select value={reviewRating} onChange={event => setReviewRating(Number(event.target.value))} className="form-control max-w-32"><option value="5">5 stars</option><option value="4">4 stars</option><option value="3">3 stars</option><option value="2">2 stars</option><option value="1">1 star</option></select>
+                </label>
+                <div className="mt-3 flex flex-wrap gap-2">{['Fresh produce','Fast delivery','Accurate weight','Good communication','Fair price'].map(tag => <label key={tag} className="flex items-center gap-2 rounded-full border bg-white px-3 py-2 text-xs font-semibold"><input type="checkbox" checked={reviewTags.includes(tag)} onChange={event => setReviewTags(current => event.target.checked ? [...current,tag] : current.filter(item => item !== tag))}/>{tag}</label>)}</div>
+                <textarea value={reviewComment} onChange={event => setReviewComment(event.target.value)} rows="3" maxLength="1000" placeholder="Share a short review (optional)" className="form-control mt-3"/>
+                <div className="mt-3 flex gap-2"><button type="submit" disabled={reviewBusy} className="btn-primary">{reviewBusy ? 'Submitting…' : 'Submit review'}</button><button type="button" onClick={() => setReviewOrderId(null)} className="btn-secondary">Cancel</button></div>
+              </form>}
             </div>
           ))}
         </div>
