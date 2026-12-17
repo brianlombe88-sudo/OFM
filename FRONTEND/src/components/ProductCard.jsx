@@ -35,7 +35,7 @@ export default function ProductCard({ product }) {
             <span className="product-price-code">per {product.unit || "unit"}</span>
           </div>
           <div className="product-seller" title={product.seller?.name || 'OFM seller'}>
-            {product.seller?.name || 'OFM seller'}
+            {product.seller?._id ? <Link to={`/seller/${product.seller._id}`}>{product.seller.name || 'OFM seller'}</Link> : (product.seller?.name || 'OFM seller')}
           </div>
         </div>
       </div>
