@@ -1759,3 +1759,7 @@ button, .btn-primary, .btn-secondary, .hero-primary-action, .hero-secondary-acti
 @media(max-width:640px){.compact-catalog .catalog-heading-row{margin-bottom:8px}.compact-catalog .catalog-heading-row .section-kicker{display:none}.compact-catalog .catalog-title{font-size:1.25rem!important;margin:0}.compact-catalog .catalog-heading-row .btn-secondary{min-height:34px;padding:6px 10px;font-size:.72rem}.compact-catalog-tools{gap:7px;margin:9px 0 11px}.compact-search-box{min-height:43px}.compact-filter-trigger{min-height:43px;padding-inline:10px;font-size:.78rem}.compact-result-line{font-size:.72rem}.active-filter-chip{font-size:.66rem}.page-shell:has(.compact-catalog){padding-top:17px}.compact-catalog .farmer-feed{gap:13px}.compact-catalog .farmer-product-track{grid-auto-columns:minmax(145px,44vw);gap:8px}}
 .floating-action-button,.floating-create-button,.fab{bottom:max(18px,env(safe-area-inset-bottom));right:18px;z-index:30}
 @media(max-width:640px){.floating-action-button,.floating-create-button,.fab{right:14px;bottom:78px}}
+
+/* Keep only the primary search row available while browsing */
+.compact-search-row{position:sticky;top:76px;z-index:36;background:var(--cream);padding-block:4px}
+@media(max-width:640px){.compact-search-row{top:62px}}
