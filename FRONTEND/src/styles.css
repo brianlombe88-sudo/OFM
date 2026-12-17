@@ -1704,3 +1704,22 @@ button, .btn-primary, .btn-secondary, .hero-primary-action, .hero-secondary-acti
 .farmer-product-track .product-card-meta span{min-width:0;overflow-wrap:anywhere}
 .product-card .product-price-code{white-space:normal}
 @media(max-width:640px){.farmer-product-track{grid-auto-columns:minmax(175px,72vw);gap:9px}.ofm-community-mini small{font-size:.62rem}}
+
+
+/* Public farmer profile */
+.seller-profile-page{padding-top:36px}
+.seller-profile-hero{display:flex;align-items:center;gap:22px;border:1px solid var(--line);border-radius:6px 22px 6px 22px;background:#fff;padding:clamp(18px,3vw,32px);box-shadow:var(--shadow-card)}
+.seller-profile-avatar{display:grid;width:104px;height:104px;flex:0 0 104px;place-items:center;overflow:hidden;border-radius:50%;background:#e8eee1;color:var(--forest);font-size:2rem;font-weight:850}
+.seller-profile-avatar img{width:100%;height:100%;object-fit:cover}
+.seller-profile-copy{min-width:0;flex:1}
+.seller-profile-copy h1{margin:4px 0;color:var(--forest-deep);font-family:Georgia,"Times New Roman",serif;font-size:clamp(1.8rem,4vw,2.7rem);overflow-wrap:anywhere}
+.seller-profile-copy>p{margin:4px 0;color:var(--muted)}
+.seller-verification-badges{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.seller-verification-badges span{border:1px solid #d8e4d2;border-radius:99px;background:#f0f5ec;padding:5px 10px;color:var(--forest);font-size:.72rem;font-weight:800}
+.seller-profile-copy .seller-profile-bio{max-width:720px;margin-top:12px;color:#4f5f53;line-height:1.65}
+.seller-profile-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0 32px}
+.seller-profile-stats>div{display:grid;gap:3px;border:1px solid var(--line);border-radius:12px;background:white;padding:14px;text-align:center}
+.seller-profile-stats strong{color:var(--forest);font-size:1.3rem}
+.seller-profile-stats span{color:var(--muted);font-size:.78rem}
+.seller-profile-listings .product-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:640px){.seller-profile-hero{align-items:flex-start;flex-wrap:wrap;gap:14px}.seller-profile-avatar{width:76px;height:76px;flex-basis:76px}.seller-profile-hero>.btn-primary{width:100%}.seller-profile-stats{gap:7px}.seller-profile-stats>div{padding:10px 5px}.seller-profile-listings .product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
