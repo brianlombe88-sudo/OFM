@@ -1,6 +1,7 @@
 import React from 'react'
 import { Routes, Route } from 'react-router-dom'
 import Home from './pages/Home'
+import SellerProfile from './pages/SellerProfile'
 import Marketplace from './pages/Marketplace'
 import ProductDetails from './pages/ProductDetails'
 import AddProduct from './pages/AddProduct'
@@ -24,6 +25,7 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/market" element={<Marketplace />} />
           <Route path="/product/:id" element={<ProductDetails />} />
+          <Route path="/seller/:id" element={<SellerProfile />} />
           <Route path="/add-product" element={<AddProduct />} />
           <Route path="/cart" element={<Cart />} />
           <Route path="/orders" element={<Orders />} />
