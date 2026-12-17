@@ -49,7 +49,7 @@ async function connectDatabase() {
 // Middleware
 app.use(cors());
 // Product photos are compressed in the browser and stored with the product.
-app.use(express.json({ limit: '3mb' }));
+app.use(express.json({ limit: '8mb' }));
 
 // Public community counts (active accounts only)
 app.get('/api/community/stats', async (req, res) => {
@@ -83,6 +83,8 @@ app.use('/api/orders', require('./routes/orders'));
 app.use('/api/delivery', require('./routes/delivery'));
 app.use('/api/review', require('./routes/review'));
 app.use('/api/admin', require('./routes/admin'));
+app.use('/api/users', require('./routes/users'));
+app.use('/api/analytics', require('./routes/analytics'));
 
 // ==================== START SERVER ====================
 
