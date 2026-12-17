@@ -32,7 +32,7 @@ export default function ProductCard({ product }) {
         <div className="product-card-footer">
           <div className="product-price">
             {formatCurrency(product.price, currency)}
-            <span className="product-price-code">per {product.unit || 'unit'} · {currency}</span>
+            <span className="product-price-code">per {product.unit || "unit"}</span>
           </div>
           <div className="product-seller" title={product.seller?.name || 'OFM seller'}>
             {product.seller?.name || 'OFM seller'}
