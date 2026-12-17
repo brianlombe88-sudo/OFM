@@ -1,11 +1,14 @@
 const Review = require('../models/Review');
 const Order = require('../models/Order');
 const Product = require('../models/Product');
+const User = require('../models/User');
+const DeliveryRequest = require('../models/DeliveryRequest');
 
 const createReview = async (req, res) => {
   try {
     const { orderId, rating, comment, type = 'product', tags = [] } = req.body;
     
+    if (!['product', 'seller', 'transporter'].includes(type)) return res.status(400).json({ message: 'Review type is not supported' });
     const order = await Order.findById(orderId);
     if (!order) return res.status(404).json({ message: 'Order not found' });
     
@@ -32,14 +35,15 @@ const createReview = async (req, res) => {
       type
     });
 
-    // Update product rating
+    // Update the product or service provider rating from all verified reviews.
     if (type === 'product') {
       const allReviews = await Review.find({ product: order.product, type: 'product' });
       const avgRating = allReviews.reduce((sum, r) => sum + r.rating, 0) / allReviews.length;
-      await Product.findByIdAndUpdate(order.product, {
-        rating: avgRating,
-        reviewCount: allReviews.length
-      });
+      await Product.findByIdAndUpdate(order.product, { rating: avgRating, reviewCount: allReviews.length });
+    } else {
+      const allReviews = await Review.find({ reviewee, type });
+      const avgRating = allReviews.reduce((sum, item) => sum + item.rating, 0) / allReviews.length;
+      await User.findByIdAndUpdate(reviewee, { rating: avgRating });
     }
 
     res.status(201).json({ review, message: 'Review created' });
