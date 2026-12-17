@@ -1,6 +1,7 @@
-import React, { useState } from 'react'
-import { Link, NavLink, useNavigate } from 'react-router-dom'
+import React, { useEffect, useState } from 'react'
+import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom'
 import Icon from './Icon'
+import { getCart } from '../api'
 
 function getUser() {
   try { return JSON.parse(localStorage.getItem('fm_user') || 'null') }
@@ -17,11 +18,22 @@ function dashboardFor(role) {
 
 export default function Nav() {
   const navigate = useNavigate()
+  const location = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [cartCount, setCartCount] = useState(0)
   const token = localStorage.getItem('fm_token')
   const user = token ? getUser() : null
   const canSell = ['farmer', 'marketeer', 'admin'].includes(user?.role)
   const dashboardPath = user ? dashboardFor(user.role) : '/login'
+
+  useEffect(() => {
+    if (!token || user?.role !== 'buyer') { setCartCount(0); return }
+    let active = true
+    getCart(token).then(data => {
+      if (active) setCartCount((data.cart?.items || []).reduce((sum, item) => sum + Number(item.quantity || 0), 0))
+    }).catch(() => { if (active) setCartCount(0) })
+    return () => { active = false }
+  }, [token, location.pathname, user?.role])
 
   // Each control has one destination. Dashboard is role-aware; Sell opens the listing form.
   const links = [
@@ -50,7 +62,7 @@ export default function Nav() {
         <div className="nav-links ofm-nav-group">
           {links.map(item => (
             <NavLink key={item.to} to={item.to} end={item.end} title={item.label} aria-label={item.label} className={({ isActive }) => 'nav-icon-link' + (isActive ? ' active' : '')}>
-              <Icon name={item.icon} size={24} /><span className="nav-icon-label">{item.label}</span>
+              <span className="nav-icon-with-badge"><Icon name={item.icon} size={24} />{item.label === 'Cart' && cartCount > 0 && <span className="nav-count-badge" aria-label={`${cartCount} items in cart`}>{cartCount > 99 ? '99+' : cartCount}</span>}</span><span className="nav-icon-label">{item.label}</span>
             </NavLink>
           ))}
         </div>
