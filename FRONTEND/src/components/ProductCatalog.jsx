@@ -3,220 +3,92 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { getCategories, getProducts, trackAnalyticsEvent } from '../api'
 import { CURRENCY_OPTIONS } from '../utils/currency'
 import ProductCard from './ProductCard'
+import Icon from './Icon'
 
-const FALLBACK_CATEGORIES = ['Vegetables', 'Fruits', 'Grains', 'Tubers', 'Livestock', 'Poultry', 'Eggs', 'Dairy', 'Other']
+const FALLBACK_CATEGORIES = ['Vegetables','Fruits','Grains','Tubers','Livestock','Poultry','Eggs','Dairy','Other']
+const PROVINCES = ['Central','Copperbelt','Eastern','Luapula','Lusaka','Muchinga','Northern','North-Western','Southern','Western']
+const EMPTY = { category:'', currency:'', sort:'newest', minPrice:'', maxPrice:'', province:'' }
 
 function SkeletonGrid({ count }) {
-  return (
-    <div className="product-grid" aria-label="Loading products" aria-busy="true">
-      {Array.from({ length: count }, (_, index) => (
-        <div className="skeleton-card" key={index}>
-          <div className="skeleton-block skeleton-image" />
-          <div className="skeleton-block skeleton-copy" />
-          <div className="skeleton-block skeleton-copy" />
-        </div>
-      ))}
-    </div>
-  )
+  return <div className="product-grid" aria-label="Loading products" aria-busy="true">{Array.from({length:count},(_,i)=><div className="skeleton-card" key={i}><div className="skeleton-block skeleton-image"/><div className="skeleton-block skeleton-copy"/><div className="skeleton-block skeleton-copy"/></div>)}</div>
 }
 
-export default function ProductCatalog({ compact = false, onProductsLoaded }) {
-  const [searchParams, setSearchParams] = useSearchParams()
-  const [query, setQuery] = useState(searchParams.get('q') || '')
-  const [category, setCategory] = useState(searchParams.get('category') || '')
-  const [currency, setCurrency] = useState(searchParams.get('currency') || '')
-  const [sort, setSort] = useState(searchParams.get('sort') || 'newest')
-  const [minPrice, setMinPrice] = useState(searchParams.get('minPrice') || '')
-  const [maxPrice, setMaxPrice] = useState(searchParams.get('maxPrice') || '')
-  const [province, setProvince] = useState(searchParams.get('province') || '')
-  const [categories, setCategories] = useState(FALLBACK_CATEGORIES)
-  const [products, setProducts] = useState([])
-  const [total, setTotal] = useState(0)
-  const [page, setPage] = useState(1)
-  const [reload, setReload] = useState(0)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [categoriesError, setCategoriesError] = useState('')
+export default function ProductCatalog({ compact=false, onProductsLoaded }) {
+  const [params,setParams] = useSearchParams()
+  const [query,setQuery] = useState(params.get('q')||'')
+  const [filters,setFilters] = useState({category:params.get('category')||'',currency:params.get('currency')||'',sort:params.get('sort')||'newest',minPrice:params.get('minPrice')||'',maxPrice:params.get('maxPrice')||'',province:params.get('province')||''})
+  const [draft,setDraft] = useState(filters)
+  const [open,setOpen] = useState(false)
+  const [categories,setCategories] = useState(FALLBACK_CATEGORIES)
+  const [products,setProducts] = useState([])
+  const [total,setTotal] = useState(0)
+  const [page,setPage] = useState(1)
+  const [reload,setReload] = useState(0)
+  const [loading,setLoading] = useState(true)
+  const [error,setError] = useState('')
   const limit = compact ? 8 : 20
 
-  useEffect(() => {
-    let active = true
-    getCategories().then(data => {
-      if (!active) return
-      if (Array.isArray(data.categories) && data.categories.length) setCategories(data.categories)
-      setCategoriesError(data.message || '')
-    }).catch(requestError => {
-      if (active) setCategoriesError(requestError.message || 'Category filters could not be loaded.')
-    })
-    return () => { active = false }
-  }, [reload])
+  useEffect(()=>{let live=true;getCategories().then(d=>{if(live&&d.categories?.length)setCategories(d.categories)}).catch(()=>{});return()=>{live=false}},[reload])
+  useEffect(()=>{
+    let live=true
+    async function load(){setLoading(true);setError('');try{
+      const d=await getProducts({q:query.trim(),...filters,page,limit})
+      if(d.message&&!Array.isArray(d.products))throw new Error(d.message)
+      if(live){setProducts(d.products||[]);setTotal(Number(d.total)||0);onProductsLoaded?.(d.products||[])}
+    }catch(e){if(live){setProducts([]);setTotal(0);setError(e.message||'Products could not be loaded.')}}finally{if(live)setLoading(false)}}
+    load();return()=>{live=false}
+  },[query,filters,page,limit,reload,onProductsLoaded])
 
-  useEffect(() => {
-    let active = true
-    async function load() {
-      setLoading(true)
-      setError('')
-      try {
-        const data = await getProducts({
-          q: query.trim(),
-          category,
-          currency,
-          sort,
-          minPrice,
-          maxPrice,
-          province,
-          page,
-          limit
-        })
-        if (data.message && !Array.isArray(data.products)) throw new Error(data.message)
-        if (active) {
-          const nextProducts = data.products || []
-          setProducts(nextProducts)
-          setTotal(Number(data.total) || 0)
-          onProductsLoaded?.(nextProducts)
-        }
-      } catch (requestError) {
-        if (active) {
-          setProducts([])
-          setTotal(0)
-          setError(requestError.message || 'Products could not be loaded.')
-        }
-      } finally {
-        if (active) setLoading(false)
-      }
-    }
-    load()
-    return () => { active = false }
-  }, [query, category, currency, sort, minPrice, maxPrice, province, page, limit, reload, onProductsLoaded])
-
-  function syncUrl(next) {
-    const params = new URLSearchParams()
-    if (next.q) params.set('q', next.q)
-    if (next.category) params.set('category', next.category)
-    if (next.currency) params.set('currency', next.currency)
-    if (next.sort && next.sort !== 'newest') params.set('sort', next.sort)
-    if (next.minPrice) params.set('minPrice', next.minPrice)
-    if (next.maxPrice) params.set('maxPrice', next.maxPrice)
-    if (next.province) params.set('province', next.province)
-    setSearchParams(params, { replace: true })
+  function sync(next,q=query.trim()){
+    const p=new URLSearchParams();if(q)p.set('q',q)
+    Object.entries(next).forEach(([k,v])=>{if(v&&!(k==='sort'&&v==='newest'))p.set(k,v)})
+    setParams(p,{replace:true})
   }
+  function apply(next){setFilters(next);setDraft(next);setPage(1);sync(next)}
+  function quick(key,value){const next={...filters,[key]:value};if(key==='currency'&&!value){next.minPrice='';next.maxPrice=''}apply(next)}
+  function search(e){e.preventDefault();const q=query.trim();if(q.length>=2)trackAnalyticsEvent({type:'search',keyword:q});setPage(1);sync(filters,q)}
+  function clear(){setQuery('');apply(EMPTY);setParams('',{replace:true})}
+  function remove(key){const next={...filters,[key]:key==='sort'?'newest':''};apply(next)}
+  const chips=[
+    filters.category&&{key:'category',label:filters.category},
+    filters.currency&&{key:'currency',label:filters.currency},
+    filters.sort!=='newest'&&{key:'sort',label:filters.sort==='price_asc'?'Price: low to high':'Price: high to low'},
+    (filters.minPrice||filters.maxPrice)&&{key:'price',label:`${filters.minPrice||'0'}–${filters.maxPrice||'Any'} ${filters.currency}`},
+    filters.province&&{key:'province',label:filters.province}
+  ].filter(Boolean)
+  const groups=useMemo(()=>{const m=new Map();products.forEach(p=>{const id=p.seller?._id||p.seller?.name||'community';if(!m.has(id))m.set(id,{id,name:p.seller?.name||'OFM farmers',location:[p.seller?.location?.district,p.seller?.location?.province].filter(Boolean).join(', '),products:[]});m.get(id).products.push(p)});return [...m.values()]},[products])
+  const pages=Math.ceil(total/limit)
+  const filtered=Boolean(query.trim()||chips.length)
+  const categorySelect=<>{categories.map(x=><option key={x} value={x}>{x}</option>)}</>
 
-  function changeFilter(name, value) {
-    const next = { q: query.trim(), category, currency, sort, minPrice, maxPrice, province }
-    next[name] = value
-    if (name === 'q') setQuery(value)
-    if (name === 'category') setCategory(value)
-    if (name === 'currency') {
-      setCurrency(value)
-      setMinPrice('')
-      setMaxPrice('')
-      next.minPrice = ''
-      next.maxPrice = ''
-    }
-    if (name === 'sort') setSort(value)
-    if (name === 'minPrice') setMinPrice(value)
-    if (name === 'maxPrice') setMaxPrice(value)
-    if (name === 'province') setProvince(value)
-    setPage(1)
-    syncUrl(next)
-  }
-
-  function search(event) {
-    event.preventDefault()
-    if (query.trim().length >= 2) trackAnalyticsEvent({ type: 'search', keyword: query.trim() })
-    setPage(1)
-    syncUrl({ q: query.trim(), category, currency, sort, minPrice, maxPrice, province })
-  }
-
-  function clearFilters() {
-    setQuery('')
-    setCategory('')
-    setCurrency('')
-    setSort('newest')
-    setMinPrice('')
-    setMaxPrice('')
-    setProvince('')
-    setPage(1)
-    setSearchParams('', { replace: true })
-  }
-
-  const farmerGroups = useMemo(() => {
-    const groups = new Map()
-    products.forEach(product => {
-      const sellerId = product.seller?._id || product.seller?.name || 'community'
-      if (!groups.has(sellerId)) groups.set(sellerId, { id: sellerId, name: product.seller?.name || 'OFM farmers', location: [product.seller?.location?.district, product.seller?.location?.province].filter(Boolean).join(', '), products: [] })
-      groups.get(sellerId).products.push(product)
-    })
-    return Array.from(groups.values())
-  }, [products])
-
-  const pages = Math.ceil(total / limit)
-  const filtered = Boolean(query || category || currency || sort !== 'newest' || minPrice || maxPrice || province)
-
-  return (
-    <section className="catalog-section" aria-labelledby="catalog-heading">
-      <div className="catalog-heading-row">
-        <div>
-          <p className="section-kicker">The OFM marketplace</p>
-          <h2 className="catalog-title" id="catalog-heading">{compact ? 'Fresh from the market' : 'Explore farm produce'}</h2>
-        </div>
-        {compact && <Link className="btn-secondary" to="/market">View all listings</Link>}
+  return <section className="catalog-section compact-catalog" aria-labelledby="catalog-heading">
+    <div className="catalog-heading-row"><div><p className="section-kicker">The OFM marketplace</p><h2 className="catalog-title" id="catalog-heading">{compact?'Fresh from the market':'Explore farm produce'}</h2></div>{compact&&<Link className="btn-secondary" to="/market">View all listings</Link>}</div>
+    <div className="catalog-tools compact-catalog-tools">
+      <form className="compact-search-row" onSubmit={search} role="search">
+        <label className="compact-search-box"><Icon name="search" size={19}/><input aria-label="Search produce and sellers" placeholder="Search produce, sellers..." value={query} onChange={e=>setQuery(e.target.value)}/></label>
+        <button type="button" className="compact-filter-trigger" onClick={()=>{setDraft(filters);setOpen(true)}}><Icon name="sliders" size={17}/>Filters{chips.length>0&&<span className="filter-count">{chips.length}</span>}</button>
+        <button type="submit" className="compact-search-submit" aria-label="Search"><Icon name="search" size={18}/></button>
+      </form>
+      <div className="quick-filter-scroll" aria-label="Quick filters">
+        <label className={filters.category?'quick-filter active':'quick-filter'}><span>{filters.category||'All categories'}⌄</span><select aria-label="Quick category filter" value={filters.category} onChange={e=>quick('category',e.target.value)}><option value="">All categories</option>{categorySelect}</select></label>
+        <label className={filters.currency?'quick-filter active':'quick-filter'}><span>{filters.currency||'All currencies'}⌄</span><select aria-label="Quick currency filter" value={filters.currency} onChange={e=>quick('currency',e.target.value)}><option value="">All currencies</option>{CURRENCY_OPTIONS.map(x=><option key={x.code} value={x.code}>{x.code}</option>)}</select></label>
+        <label className={filters.sort!=='newest'?'quick-filter active':'quick-filter'}><span>{filters.sort==='price_asc'?'Price: low to high':filters.sort==='price_desc'?'Price: high to low':'Newest listings'}⌄</span><select aria-label="Sort listings" value={filters.sort} onChange={e=>quick('sort',e.target.value)}><option value="newest">Newest listings</option><option value="price_asc" disabled={!filters.currency}>Price: low to high</option><option value="price_desc" disabled={!filters.currency}>Price: high to low</option></select></label>
+        <label className={filters.province?'quick-filter active':'quick-filter'}><span>{filters.province||'Province'}⌄</span><select aria-label="Quick province filter" value={filters.province} onChange={e=>quick('province',e.target.value)}><option value="">All provinces</option>{PROVINCES.map(x=><option key={x} value={x}>{x}</option>)}</select></label>
       </div>
-
-      <div className="catalog-tools">
-        <div className="row g-2">
-          <form className="catalog-search col-12 col-xl-4" onSubmit={search} role="search">
-            <span aria-hidden="true">⌕</span>
-            <input className="form-control" aria-label="Search products" placeholder="Search produce, sellers..." value={query} onChange={event => setQuery(event.target.value)} />
-            <button type="submit" className="btn-quiet">Search</button>
-          </form>
-          <div className="col-12 col-sm-6 col-xl-2"><select className="form-select" aria-label="Filter by category" value={category} onChange={event => changeFilter('category', event.target.value)}>
-            <option value="">All categories</option>
-            {categories.map(item => <option key={item} value={item}>{item}</option>)}
-          </select></div>
-          <div className="col-12 col-sm-6 col-xl-2"><select className="form-select" aria-label="Filter by currency" value={currency} onChange={event => changeFilter('currency', event.target.value)}>
-            <option value="">All currencies</option>
-            {CURRENCY_OPTIONS.map(item => <option key={item.code} value={item.code}>{item.code} · {item.name}</option>)}
-          </select></div>
-          <div className="col-12 col-sm-6 col-xl-2"><select className="form-select" aria-label="Sort products" value={sort} onChange={event => changeFilter('sort', event.target.value)}>
-            <option value="newest">Newest listings</option>
-            <option value="price_asc" disabled={!currency}>Price: low to high{!currency ? ' · choose currency' : ''}</option>
-            <option value="price_desc" disabled={!currency}>Price: high to low{!currency ? ' · choose currency' : ''}</option>
-          </select></div>
-          <div className="col-12 col-sm-6 col-xl-1"><input className="form-control catalog-filter-input" aria-label="Minimum price" type="number" min="0" placeholder={`Min price${currency ? ` · ${currency}` : ''}`} value={minPrice} disabled={!currency} onChange={event => changeFilter('minPrice', event.target.value)} /></div>
-          <div className="col-12 col-sm-6 col-xl-1"><input className="form-control catalog-filter-input" aria-label="Maximum price" type="number" min="0" placeholder={`Max price${currency ? ` · ${currency}` : ''}`} value={maxPrice} disabled={!currency} onChange={event => changeFilter('maxPrice', event.target.value)} /></div>
-          <div className="col-12 col-sm-6 col-xl-2"><input className="form-control catalog-filter-input" aria-label="Filter by province" placeholder="Province" value={province} onChange={event => changeFilter('province', event.target.value)} /></div>
-        </div>
-      </div>
-      {categoriesError && <p className="catalog-category-error" role="status">Category filters could not be refreshed. Common category options remain available.</p>}
-
-      <div className="catalog-result-line">
-        <span>{loading ? 'Finding fresh listings…' : `${total} ${total === 1 ? 'listing' : 'listings'}${currency ? ` · ${currency}` : ''}`}</span>
-        {filtered && <button type="button" className="btn-quiet" onClick={clearFilters}>Clear filters</button>}
-      </div>
-
-      {loading ? <SkeletonGrid count={compact ? 4 : 8} /> : error ? (
-        <div className="catalog-state" role="alert">
-          <strong>We couldn’t load the marketplace.</strong>
-          <p>{error}</p>
-          <button type="button" className="btn-secondary" onClick={() => setReload(value => value + 1)}>Try again</button>
-        </div>
-      ) : products.length ? (
-        <>
-          <div className="farmer-feed">{farmerGroups.map(group => <section className="farmer-feed-group" key={group.id}><header><div><strong>{group.name}</strong>{group.location && <span>{group.location}</span>}</div><small>{group.products.length} listings</small></header><div className="farmer-product-track">{group.products.map(product => <ProductCard key={product._id} product={product} />)}</div></section>)}</div>
-          {!compact && pages > 1 && <nav className="flex items-center justify-center gap-3 pt-7" aria-label="Product pages">
-            <button type="button" className="btn-secondary" disabled={page <= 1} onClick={() => setPage(value => value - 1)}>Previous</button>
-            <span className="text-sm text-gray-600">Page {page} of {pages}</span>
-            <button type="button" className="btn-secondary" disabled={page >= pages} onClick={() => setPage(value => value + 1)}>Next</button>
-          </nav>}
-        </>
-      ) : (
-        <div className="catalog-state">
-          <strong>No listings match those filters yet.</strong>
-          <p>Try a different search or clear the filters to see all available produce.</p>
-          {filtered && <button type="button" className="btn-secondary" onClick={clearFilters}>Show all products</button>}
-        </div>
-      )}
-    </section>
-  )
+      <div className="catalog-result-line compact-result-line"><div className="result-meta"><span>{loading?'Loading listings…':`${total} ${total===1?'listing':'listings'}`}</span>{chips.map(c=><button type="button" className="active-filter-chip" key={c.key} onClick={()=>c.key==='price'?apply({...filters,minPrice:'',maxPrice:''}):remove(c.key)} aria-label={`Remove ${c.label} filter`}>{c.label}<Icon name="close" size={12}/></button>)}</div>{filtered&&<button type="button" className="clear-all-filters" onClick={clear}>Clear all</button>}</div>
+    </div>
+    {loading?<SkeletonGrid count={compact?4:8}/>:error?<div className="catalog-state" role="alert"><strong>We couldn’t load the marketplace.</strong><p>{error}</p><button type="button" className="btn-secondary" onClick={()=>setReload(x=>x+1)}>Try again</button></div>:products.length?
+      <><div className="farmer-feed">{groups.map(g=><section className="farmer-feed-group" key={g.id}><header><div><strong>{g.name}</strong>{g.location&&<span>{g.location}</span>}</div><small>{g.products.length} listings</small></header><div className="farmer-product-track">{g.products.map(p=><ProductCard key={p._id} product={p}/>)}</div></section>)}</div>{!compact&&pages>1&&<nav className="flex items-center justify-center gap-3 pt-7" aria-label="Product pages"><button className="btn-secondary" disabled={page<=1} onClick={()=>setPage(x=>x-1)}>Previous</button><span>Page {page} of {pages}</span><button className="btn-secondary" disabled={page>=pages} onClick={()=>setPage(x=>x+1)}>Next</button></nav>}</>
+      :<div className="catalog-state"><strong>No listings match those filters yet.</strong><p>Try a different search or clear the filters to see all available produce.</p>{filtered&&<button className="btn-secondary" onClick={clear}>Show all products</button>}</div>}
+    {open&&<div className="filter-sheet-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setOpen(false)}}><section className="filter-sheet" role="dialog" aria-modal="true" aria-labelledby="filter-sheet-title">
+      <header className="filter-sheet-header"><div><span>REFINE YOUR SEARCH</span><h2 id="filter-sheet-title">Filter listings</h2></div><button type="button" className="filter-sheet-close" onClick={()=>setOpen(false)} aria-label="Close filters"><Icon name="close"/></button></header>
+      <div className="filter-sheet-content">
+        <label className="filter-field"><span>Category</span><select className="form-select" value={draft.category} onChange={e=>setDraft({...draft,category:e.target.value})}><option value="">All categories</option>{categorySelect}</select></label>
+        <label className="filter-field"><span>Province</span><select className="form-select" value={draft.province} onChange={e=>setDraft({...draft,province:e.target.value})}><option value="">All provinces</option>{PROVINCES.map(x=><option key={x} value={x}>{x}</option>)}</select></label>
+        <label className="filter-field"><span>Currency</span><select className="form-select" value={draft.currency} onChange={e=>setDraft({...draft,currency:e.target.value,minPrice:'',maxPrice:''})}><option value="">All currencies</option>{CURRENCY_OPTIONS.map(x=><option key={x.code} value={x.code}>{x.code} · {x.name}</option>)}</select></label>
+        <label className="filter-field"><span>Sort by</span><select className="form-select" value={draft.sort} onChange={e=>setDraft({...draft,sort:e.target.value})}><option value="newest">Newest listings</option><option value="price_asc" disabled={!draft.currency}>Price: low to high</option><option value="price_desc" disabled={!draft.currency}>Price: high to low</option></select></label>
+        <div className="filter-field"><span>Price range{draft.currency?` · ${draft.currency}`:' · Select a currency first'}</span><div className="filter-price-row"><input className="form-control" type="number" min="0" aria-label="Minimum price" placeholder="Min price" value={draft.minPrice} disabled={!draft.currency} onChange={e=>setDraft({...draft,minPrice:e.target.value})}/><input className="form-control" type="number" min="0" aria-label="Maximum price" placeholder="Max price" value={draft.maxPrice} disabled={!draft.currency} onChange={e=>setDraft({...draft,maxPrice:e.target.value})}/></div></div>
+      </div><footer className="filter-sheet-footer"><button type="button" className="btn-secondary" onClick={()=>setDraft(EMPTY)}>Reset</button><button type="button" className="btn-primary" onClick={()=>{apply(draft);setOpen(false)}}>Apply filters</button></footer>
+    </section></div>}
+  </section>
 }
