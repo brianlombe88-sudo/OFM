@@ -66,7 +66,7 @@ const getProducts = async (req, res) => {
       return res.status(400).json({ message: 'Invalid price range' });
     }
 
-    const filter = { isSoldOut: false };
+    const filter = { isSoldOut: false, isPaused: { $ne: true } };
     const clauses = [];
 
     if (q) {
@@ -178,6 +178,26 @@ const deleteProduct = async (req, res) => {
   }
 };
 
+const bulkUpdateProducts = async (req, res) => {
+  try {
+    const { productIds, action, percent, quantity } = req.body || {};
+    if (!Array.isArray(productIds) || productIds.length < 1 || productIds.length > 100 || productIds.some(id => !mongoose.Types.ObjectId.isValid(id))) {
+      return res.status(400).json({ message: 'Select between 1 and 100 valid listings' });
+    }
+    const filter = { _id: { $in: productIds }, seller: req.user._id };
+    let update;
+    if (action === 'pause' || action === 'unpause') update = { $set: { isPaused: action === 'pause' } };
+    else if (action === 'discount' && Number.isFinite(Number(percent)) && Number(percent) > 0 && Number(percent) <= 90) update = { $mul: { price: 1 - Number(percent) / 100 } };
+    else if (action === 'stock' && Number.isFinite(Number(quantity)) && Number(quantity) >= 0) update = { $set: { quantity: Number(quantity), isSoldOut: Number(quantity) <= 0 } };
+    else return res.status(400).json({ message: 'Choose a valid bulk action and value' });
+    const result = await Product.updateMany(filter, update, { runValidators: true });
+    return res.json({ matchedCount: result.matchedCount, modifiedCount: result.modifiedCount });
+  } catch (error) {
+    console.error('Bulk product update failed', error);
+    return res.status(500).json({ message: 'Unable to update selected listings' });
+  }
+};
+
 const getCategories = async (req, res) => {
   try {
     const categories = await Product.distinct('category');
@@ -194,5 +214,6 @@ module.exports = {
   getProduct,
   updateProduct,
   deleteProduct,
+  bulkUpdateProducts,
   getCategories
 };
