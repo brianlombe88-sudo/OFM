@@ -1687,3 +1687,20 @@ button, .btn-primary, .btn-secondary, .hero-primary-action, .hero-secondary-acti
 .dashboard-stat-detail{font-size:.72rem}
 .dashboard-panel h2{font-size:1.3rem!important}
 @media(max-width:800px){.ofm-social-nav .nav-inner{grid-template-columns:auto 1fr auto;gap:7px}.ofm-social-nav .brand-name{display:none}.ofm-social-nav .nav-links{gap:0;padding-inline:4px}.ofm-social-nav .nav-icon-link{width:42px;min-width:42px;height:44px;padding:6px}.ofm-social-nav .nav-actions{gap:2px}.ofm-feed{width:calc(100% - 22px);margin-top:10px}.ofm-feed-tools{align-items:stretch;flex-direction:column;gap:9px}.ofm-community-mini{justify-content:space-between}.ofm-community-mini span{flex:1;justify-content:center;padding:8px}.ofm-feed-tabs{overflow:auto}.ofm-feed-tabs button{white-space:nowrap;padding:9px 12px}.dashboard-shell{width:calc(100% - 22px)}.dashboard-hero{min-height:0;padding:19px}.dashboard-hero h1{font-size:1.5rem!important}}
+
+.nav-icon-with-badge{position:relative;display:inline-flex;align-items:center;justify-content:center}
+.nav-count-badge{position:absolute;top:-7px;right:-9px;display:grid;min-width:19px;height:19px;place-items:center;border:2px solid #fff;border-radius:999px;background:#b64c35;padding:0 4px;color:#fff;font-size:10px;font-weight:850;line-height:1}
+.ofm-community-mini span{min-width:0;flex-wrap:wrap;justify-content:center}
+.ofm-community-mini small{width:100%;color:var(--muted);font-size:.68rem;font-weight:650;text-align:center;white-space:nowrap}
+.farmer-feed{display:grid;gap:24px}
+.farmer-feed-group{min-width:0}
+.farmer-feed-group>header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+.farmer-feed-group>header>div{display:grid;min-width:0;gap:2px}
+.farmer-feed-group>header strong{overflow:hidden;color:var(--forest-deep);font-size:1rem;font-weight:850;text-overflow:ellipsis;white-space:nowrap}
+.farmer-feed-group>header span,.farmer-feed-group>header small{color:var(--muted);font-size:.75rem}
+.farmer-product-track{display:grid;grid-auto-columns:minmax(205px,245px);grid-auto-flow:column;gap:12px;overflow-x:auto;overscroll-behavior-inline:contain;padding:2px 2px 12px;scroll-snap-type:x mandatory}
+.farmer-product-track>.product-card{scroll-snap-align:start}
+.farmer-product-track .product-card-title{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere;line-height:1.3}
+.farmer-product-track .product-card-meta span{min-width:0;overflow-wrap:anywhere}
+.product-card .product-price-code{white-space:normal}
+@media(max-width:640px){.farmer-product-track{grid-auto-columns:minmax(175px,72vw);gap:9px}.ofm-community-mini small{font-size:.62rem}}
