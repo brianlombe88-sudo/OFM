@@ -363,3 +363,27 @@ export async function getAdminProducts(token, page = 1) {
 export async function getCommunityStats() {
   return fetchReadJson(`${API_URL}/api/community/stats`)
 }
+
+export async function trackAnalyticsEvent(event) {
+  try {
+    const res = await fetch(`${API_URL}/api/analytics/event`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(event), keepalive: true })
+    return res.ok
+  } catch { return false }
+}
+export async function getSellerAnalytics(token) {
+  return fetchReadJson(`${API_URL}/api/analytics/seller`, { headers: { Authorization: `Bearer ${token}` } })
+}
+export async function getPublicProfile(userId) { return fetchReadJson(`${API_URL}/api/users/${userId}`) }
+export async function followUser(userId, token) {
+  const res = await fetch(`${API_URL}/api/users/${userId}/follow`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } })
+  return res.json()
+}
+export async function likeProduct(productId, token) {
+  const res = await fetch(`${API_URL}/api/products/${productId}/like`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } })
+  return res.json()
+}
+export async function bulkUpdateProducts(productIds, action, value, token) {
+  const payload = { productIds, action, ...(action === 'discount' ? { percent: value } : action === 'stock' ? { quantity: value } : {}) }
+  const res = await fetch(`${API_URL}/api/products/bulk`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) })
+  return res.json()
+}
