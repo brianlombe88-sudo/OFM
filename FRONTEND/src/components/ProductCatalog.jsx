@@ -58,6 +58,41 @@ export default function ProductCatalog({ compact=false, onProductsLoaded }) {
   ].filter(Boolean)
   const groups=useMemo(()=>{const m=new Map();products.forEach(p=>{const id=p.seller?._id||p.seller?.name||'community';if(!m.has(id))m.set(id,{id,name:p.seller?.name||'OFM farmers',location:[p.seller?.location?.district,p.seller?.location?.province].filter(Boolean).join(', '),products:[]});m.get(id).products.push(p)});return [...m.values()]},[products])
   const pages=Math.ceil(total/limit)
+
+  // The card nearest the horizontal track's centre is visually brought to the front.
+  useEffect(()=>{
+    const tracks=Array.from(document.querySelectorAll('.farmer-product-track'))
+    const cleanups=[]
+    tracks.forEach(track=>{
+      const cards=Array.from(track.querySelectorAll('.product-card'))
+      if(!cards.length)return
+      let frame=0
+      const updateFocus=()=>{
+        cancelAnimationFrame(frame)
+        frame=requestAnimationFrame(()=>{
+          const bounds=track.getBoundingClientRect()
+          const centre=bounds.left+bounds.width/2
+          let nearest=null,nearestDistance=Infinity
+          cards.forEach(card=>{
+            const rect=card.getBoundingClientRect()
+            const cardCentre=rect.left+rect.width/2
+            const distance=Math.abs(centre-cardCentre)
+            const normalized=Math.min(distance/(bounds.width*.72),1)
+            card.style.setProperty('--card-focus-scale',(1-normalized*.13).toFixed(3))
+            card.style.setProperty('--card-focus-depth',String(Math.round((1-normalized)*10)))
+            card.classList.toggle('is-focus-card',distance<nearestDistance)
+            if(distance<nearestDistance){nearestDistance=distance;nearest=card}
+          })
+          cards.forEach(card=>card.classList.toggle('is-focus-card',card===nearest))
+        })
+      }
+      track.addEventListener('scroll',updateFocus,{passive:true})
+      window.addEventListener('resize',updateFocus)
+      updateFocus()
+      cleanups.push(()=>{cancelAnimationFrame(frame);track.removeEventListener('scroll',updateFocus);window.removeEventListener('resize',updateFocus)})
+    })
+    return()=>cleanups.forEach(cleanup=>cleanup())
+  },[products,loading])
   const filtered=Boolean(query.trim()||chips.length)
   const categorySelect=<>{categories.map(x=><option key={x} value={x}>{x}</option>)}</>
 
