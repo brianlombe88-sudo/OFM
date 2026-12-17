@@ -7,7 +7,9 @@ import {
   getOrders,
   updateProfile,
   updateOrderStatus,
-  updateProduct
+  updateProduct,
+  getSellerAnalytics,
+  bulkUpdateProducts
 } from '../api'
 import CurrencySelect from '../components/CurrencySelect'
 import Icon from '../components/Icon'
@@ -75,16 +77,21 @@ export default function SellerDashboard() {
   const [form, setForm] = useState(EMPTY_PRODUCT)
   const [imageBusy, setImageBusy] = useState(false)
   const [query, setQuery] = useState('')
+  const [analytics, setAnalytics] = useState(null)
+  const [selectedProductIds, setSelectedProductIds] = useState([])
+  const [bulkAction, setBulkAction] = useState('pause')
+  const [bulkValue, setBulkValue] = useState('10')
 
   const loadDashboard = useCallback(async () => {
     setLoading(true)
     setLoadError('')
     try {
-      const [productData, orderData] = await Promise.all([getMyProducts(token), getOrders('seller', token)])
+      const [productData, orderData, analyticsData] = await Promise.all([getMyProducts(token), getOrders('seller', token), getSellerAnalytics(token).catch(() => null)])
       if (productData.message && !Array.isArray(productData.products)) throw new Error(productData.message)
       if (orderData.message && !Array.isArray(orderData.orders)) throw new Error(orderData.message)
       setProducts(productData.products || [])
       setOrders(orderData.orders || [])
+      setAnalytics(analyticsData?.message ? null : analyticsData)
     } catch (error) {
       setLoadError(error.message || 'Could not load your seller dashboard.')
     } finally {
@@ -242,6 +249,23 @@ export default function SellerDashboard() {
     }
   }
 
+  async function applyBulkAction() {
+    if (!selectedProductIds.length) return
+    if ((bulkAction === 'discount' && (Number(bulkValue) <= 0 || Number(bulkValue) > 90)) || (bulkAction === 'stock' && Number(bulkValue) < 0)) {
+      setNotice('Enter a valid discount (1–90%) or stock quantity.')
+      return
+    }
+    setSaving(true)
+    try {
+      const result = await bulkUpdateProducts(selectedProductIds, bulkAction, Number(bulkValue), token)
+      if (result.message) throw new Error(result.message)
+      setNotice(`${result.modifiedCount || 0} listings updated.`)
+      setSelectedProductIds([])
+      await loadDashboard()
+    } catch (error) { setNotice(error.message || 'Bulk update failed.') }
+    finally { setSaving(false) }
+  }
+
   async function changeOrderStatus(order, status) {
     setNotice('')
     try {
@@ -276,6 +300,16 @@ export default function SellerDashboard() {
         <StatCard label="Active listings" value={stats.activeListings} detail={`${products.length} products total`} icon="leaf" />
         <StatCard label="Delivered sales" value={stats.revenue.length ? stats.revenue.map(item => formatCurrency(item.amount, item.currency)).join(' · ') : formatCurrency(0, accountCurrency)} detail="Grouped by original listing currency" icon="wallet" />
         <StatCard label="Seller rating" value={Number(user.rating || 0).toFixed(1)} detail="Average buyer rating" icon="star" />
+      </section>
+
+      <section className="dashboard-panel space-y-4">
+        <div><p className="section-kicker">Business insights · last 30 days</p><h2 className="!mb-1">Store analytics</h2><p className="text-sm text-gray-600">Views are counted from product detail visits. Search trends are marketplace-wide.</p></div>
+        {!analytics ? <p className="text-sm text-gray-500">Analytics will appear as buyers browse and search the marketplace.</p> : <div className="grid gap-5 md:grid-cols-3">
+          <div><h3 className="mb-2 font-bold">Most viewed listings</h3>{analytics.viewsByProduct?.slice(0,5).map(item => <p key={item.id} className="flex justify-between gap-2 border-b py-2 text-sm"><span className="min-w-0 truncate">{item.title}</span><strong>{item.views} views</strong></p>)}</div>
+          <div><h3 className="mb-2 font-bold">Top search keywords</h3>{analytics.topSearches?.length ? analytics.topSearches.slice(0,5).map(item => <p key={item.keyword} className="flex justify-between gap-2 border-b py-2 text-sm"><span>{item.keyword}</span><strong>{item.searches}</strong></p>) : <p className="text-sm text-gray-500">No search data yet.</p>}</div>
+          <div><h3 className="mb-2 font-bold">Low stock alerts</h3>{analytics.lowStock?.length ? analytics.lowStock.slice(0,5).map(item => <p key={item.id} className="flex justify-between gap-2 border-b py-2 text-sm"><span className="min-w-0 truncate">{item.title}</span><strong>{item.quantity} {item.unit}</strong></p>) : <p className="text-sm text-gray-500">No low-stock listings.</p>}</div>
+        </div>}
+        {analytics?.revenueTrend?.length > 0 && <div><h3 className="mb-2 font-bold">Delivered revenue trend</h3><div className="flex flex-wrap gap-2">{analytics.revenueTrend.map((item,index) => <span key={index} className="rounded-lg bg-green-50 px-3 py-2 text-sm"><strong>{item.month}</strong> · {item.currency} {Number(item.revenue).toFixed(2)}</span>)}</div></div>}
       </section>
 
       <section className="dashboard-panel flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -325,8 +359,15 @@ export default function SellerDashboard() {
           <div><p className="text-xs font-bold uppercase tracking-widest text-green-700">Your inventory</p><h2 className="mt-1 text-2xl font-bold text-gray-900">Farm products <span className="text-base font-medium text-gray-500">({products.length})</span></h2></div>
           <div className="flex gap-3"><input aria-label="Search products" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search listings" className="!mt-0 min-w-0 sm:w-56" /><button type="button" onClick={openNewProduct} className="shrink-0 rounded-lg !bg-green-700 px-4 font-bold">＋ Add</button></div>
         </div>
+        {selectedProductIds.length > 0 && <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl bg-green-50 p-3">
+          <strong className="mr-2 text-sm">{selectedProductIds.length} selected</strong>
+          <select aria-label="Bulk listing action" value={bulkAction} onChange={event => setBulkAction(event.target.value)} className="!mt-0 !w-auto"><option value="pause">Pause listings</option><option value="unpause">Resume listings</option><option value="discount">Apply discount</option><option value="stock">Set stock quantity</option></select>
+          {['discount','stock'].includes(bulkAction) && <input aria-label="Bulk value" type="number" min="0" max={bulkAction === 'discount' ? 90 : undefined} value={bulkValue} onChange={event => setBulkValue(event.target.value)} className="!mt-0 !w-28" />}
+          <button type="button" disabled={saving} onClick={applyBulkAction} className="btn-primary">{saving ? 'Updating…' : 'Apply'}</button>
+          <button type="button" onClick={() => setSelectedProductIds([])} className="btn-secondary">Clear</button>
+        </div>}
         {loading ? <p className="py-8 text-center text-gray-500">Loading your products…</p> : filteredProducts.length === 0 ? <div className="rounded-xl bg-green-50 px-5 py-10 text-center"><p className="text-lg font-bold text-gray-800">{products.length ? 'No products match your search.' : 'Your market stall is ready.'}</p><p className="mt-1 text-sm text-gray-600">{products.length ? 'Try another name or category.' : 'Add your first product to start receiving orders.'}</p>{!products.length && <button type="button" onClick={openNewProduct} className="mt-4 rounded-lg !bg-green-700 px-4 font-bold">Add your first product</button>}</div> : <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{filteredProducts.map(product => <article key={product._id} className="overflow-hidden rounded-xl border border-gray-200 bg-white">
-          <div className="relative h-40 bg-green-50">{product.images?.[0] ? <img src={product.images[0]} alt={product.title} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-5xl">🌿</div>}<span className={`absolute left-3 top-3 rounded-full px-3 py-1 text-xs font-bold ${Number(product.quantity) > 0 ? 'bg-white text-green-800' : 'bg-red-100 text-red-800'}`}>{Number(product.quantity) > 0 ? 'In stock' : 'Sold out'}</span></div>
+          <div className="relative h-40 bg-green-50">{product.images?.[0] ? <img src={product.images[0]} alt={product.title} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-5xl">🌿</div>}<span className={`absolute left-3 top-3 rounded-full px-3 py-1 text-xs font-bold ${Number(product.quantity) > 0 ? 'bg-white text-green-800' : 'bg-red-100 text-red-800'}`}>{Number(product.quantity) > 0 ? 'In stock' : 'Sold out'}</span><label className="absolute right-3 top-3 rounded-md bg-white/95 p-2"><input aria-label={`Select ${product.title}`} type="checkbox" checked={selectedProductIds.includes(product._id)} onChange={event => setSelectedProductIds(current => event.target.checked ? [...current, product._id] : current.filter(id => id !== product._id))} /></label></div>
           <div className="p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><h3 className="truncate text-lg font-bold text-gray-900">{product.title}</h3><p className="text-sm text-gray-500">{product.category || 'Other'} · {product.location?.district || product.location?.province || 'Location not set'}</p></div><p className="shrink-0 text-right font-extrabold text-green-800">{formatCurrency(product.price, getProductCurrency(product))}<span className="block text-xs font-medium text-gray-500">per {product.unit || 'unit'}</span></p></div><p className="mt-3 text-sm text-gray-600">Available: <strong>{product.quantity} {product.unit || 'units'}</strong></p><div className="mt-4 flex gap-2 border-t pt-3"><button type="button" onClick={() => openEditProduct(product)} className="flex-1 !bg-green-50 font-bold !text-green-800 hover:!bg-green-100">Edit listing</button><Link to={`/product/${product._id}`} className="rounded px-3 py-2 text-center text-sm font-semibold text-gray-700 hover:bg-gray-100">View</Link><button type="button" onClick={() => removeProduct(product)} className="!bg-transparent !px-2 text-sm font-semibold !text-red-700 hover:!bg-red-50">Delete</button></div></div>
         </article>)}</div>}
       </section>
