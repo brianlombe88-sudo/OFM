@@ -293,11 +293,11 @@ export async function confirmPayment(orderId, paymentRef, token) {
 }
 
 // Reviews
-export async function createReview(orderId, rating, comment, type, token) {
+export async function createReview(orderId, rating, comment, type, token, tags = []) {
   const res = await fetch(`${API_URL}/api/review`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ orderId, rating, comment, type })
+    body: JSON.stringify({ orderId, rating, comment, type, tags })
   })
   return res.json();
 }
