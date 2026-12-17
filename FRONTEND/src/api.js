@@ -207,38 +207,31 @@ export async function getCart(token) {
 }
 
 export async function addToCart(productId, quantity, token) {
-  const res = await fetch(`${API_URL}/api/cart/add`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ productId, quantity })
-  })
-  return res.json();
+  const res = await fetch(`${API_URL}/api/cart/add`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ productId, quantity }) })
+  const data = await res.json()
+  if (res.ok) window.dispatchEvent(new Event('ofm:cart-updated'))
+  return data
 }
 
 export async function removeFromCart(productId, token) {
-  const res = await fetch(`${API_URL}/api/cart/remove`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ productId })
-  })
-  return res.json();
+  const res = await fetch(`${API_URL}/api/cart/remove`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ productId }) })
+  const data = await res.json()
+  if (res.ok) window.dispatchEvent(new Event('ofm:cart-updated'))
+  return data
 }
 
 export async function updateCartItem(productId, quantity, token) {
-  const res = await fetch(`${API_URL}/api/cart/update`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ productId, quantity })
-  })
-  return res.json();
+  const res = await fetch(`${API_URL}/api/cart/update`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ productId, quantity }) })
+  const data = await res.json()
+  if (res.ok) window.dispatchEvent(new Event('ofm:cart-updated'))
+  return data
 }
 
 export async function clearCart(token) {
-  const res = await fetch(`${API_URL}/api/cart/clear`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}` }
-  })
-  return res.json();
+  const res = await fetch(`${API_URL}/api/cart/clear`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } })
+  const data = await res.json()
+  if (res.ok) window.dispatchEvent(new Event('ofm:cart-updated'))
+  return data
 }
 
 // Orders
