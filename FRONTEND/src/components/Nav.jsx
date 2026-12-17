@@ -30,10 +30,10 @@ export default function Nav() {
   useEffect(() => {
     if (!token || user?.role !== 'buyer') { setCartCount(0); return }
     let active = true
-    getCart(token).then(data => {
-      if (active) setCartCount((data.cart?.items || []).reduce((sum, item) => sum + Number(item.quantity || 0), 0))
-    }).catch(() => { if (active) setCartCount(0) })
-    return () => { active = false }
+    const refreshCart = () => getCart(token).then(data => { if (active) setCartCount((data.cart?.items || []).length) }).catch(() => { if (active) setCartCount(0) })
+    refreshCart()
+    window.addEventListener('ofm:cart-updated', refreshCart)
+    return () => { active = false; window.removeEventListener('ofm:cart-updated', refreshCart) }
   }, [token, location.pathname, user?.role])
 
   useEffect(() => {
