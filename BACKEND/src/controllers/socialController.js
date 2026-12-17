@@ -1,4 +1,6 @@
 const mongoose = require('mongoose');
+const jwt = require('jsonwebtoken');
+const { getJwtSecret } = require('../services/jwtSecret');
 const User = require('../models/User');
 const Product = require('../models/Product');
 
@@ -8,11 +10,23 @@ const getPublicProfile = async (req, res) => {
     const user = await User.findById(req.params.id).select('name role location rating completedTransactions profilePhoto bio followers following isIdVerified isFarmVerified isTopSeller createdAt');
     if (!user || !user.isActive) return res.status(404).json({ message: 'Seller profile not found' });
     const products = await Product.find({ seller: user._id, isSoldOut: false, isPaused: { $ne: true } }).sort({ createdAt: -1 }).limit(30);
+    let isFollowing = false;
+    const authorization = req.headers.authorization || '';
+    if (authorization.startsWith('Bearer ')) {
+      try {
+        const decoded = jwt.verify(authorization.slice(7), getJwtSecret());
+        const viewer = await User.findById(decoded.id).select('following');
+        isFollowing = Boolean(viewer?.following?.some(id => String(id) === String(user._id)));
+      } catch { isFollowing = false; }
+    }
+    const totalLikes = products.reduce((sum, product) => sum + (product.likes?.length || 0), 0);
     res.json({
       user: {
         ...user.toObject(),
         followerCount: user.followers?.length || 0,
         followingCount: user.following?.length || 0,
+        totalLikes,
+        isFollowing,
         followers: undefined,
         following: undefined
       },
