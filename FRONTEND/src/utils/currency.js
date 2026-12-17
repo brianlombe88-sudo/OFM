@@ -25,12 +25,8 @@ export function formatCurrency(amount, currency = LEGACY_PRODUCT_CURRENCY) {
   const value = Number(amount)
   const safeValue = Number.isFinite(value) ? value : 0
   try {
-    const formatted = new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency: code,
-      maximumFractionDigits: 2
-    }).format(safeValue)
-    return `${code} ${new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(safeValue)}`
+    const amountText = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(safeValue)
+    return `${code} ${amountText}`
   } catch {
     return `${code} ${safeValue.toLocaleString(undefined, { maximumFractionDigits: 2 })}`
   }
