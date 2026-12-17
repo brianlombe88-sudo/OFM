@@ -30,7 +30,7 @@ export function formatCurrency(amount, currency = LEGACY_PRODUCT_CURRENCY) {
       currency: code,
       maximumFractionDigits: 2
     }).format(safeValue)
-    return `${formatted} ${code}`
+    return formatted.endsWith(code) ? formatted : `${formatted} ${code}`
   } catch {
     return `${code} ${safeValue.toLocaleString(undefined, { maximumFractionDigits: 2 })}`
   }
