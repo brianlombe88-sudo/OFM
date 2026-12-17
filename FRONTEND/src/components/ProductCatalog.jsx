@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { getCategories, getProducts } from '../api'
+import { getCategories, getProducts, trackAnalyticsEvent } from '../api'
 import { CURRENCY_OPTIONS } from '../utils/currency'
 import ProductCard from './ProductCard'
 
@@ -123,6 +123,7 @@ export default function ProductCatalog({ compact = false, onProductsLoaded }) {
 
   function search(event) {
     event.preventDefault()
+    if (query.trim().length >= 2) trackAnalyticsEvent({ type: 'search', keyword: query.trim() })
     setPage(1)
     syncUrl({ q: query.trim(), category, currency, sort, minPrice, maxPrice, province })
   }
@@ -138,6 +139,16 @@ export default function ProductCatalog({ compact = false, onProductsLoaded }) {
     setPage(1)
     setSearchParams('', { replace: true })
   }
+
+  const farmerGroups = useMemo(() => {
+    const groups = new Map()
+    products.forEach(product => {
+      const sellerId = product.seller?._id || product.seller?.name || 'community'
+      if (!groups.has(sellerId)) groups.set(sellerId, { id: sellerId, name: product.seller?.name || 'OFM farmers', location: [product.seller?.location?.district, product.seller?.location?.province].filter(Boolean).join(', '), products: [] })
+      groups.get(sellerId).products.push(product)
+    })
+    return Array.from(groups.values())
+  }, [products])
 
   const pages = Math.ceil(total / limit)
   const filtered = Boolean(query || category || currency || sort !== 'newest' || minPrice || maxPrice || province)
@@ -192,7 +203,7 @@ export default function ProductCatalog({ compact = false, onProductsLoaded }) {
         </div>
       ) : products.length ? (
         <>
-          <div className="product-grid">{products.map(product => <ProductCard key={product._id} product={product} />)}</div>
+          <div className="farmer-feed">{farmerGroups.map(group => <section className="farmer-feed-group" key={group.id}><header><div><strong>{group.name}</strong>{group.location && <span>{group.location}</span>}</div><small>{group.products.length} listings</small></header><div className="farmer-product-track">{group.products.map(product => <ProductCard key={product._id} product={product} />)}</div></section>)}</div>
           {!compact && pages > 1 && <nav className="flex items-center justify-center gap-3 pt-7" aria-label="Product pages">
             <button type="button" className="btn-secondary" disabled={page <= 1} onClick={() => setPage(value => value - 1)}>Previous</button>
             <span className="text-sm text-gray-600">Page {page} of {pages}</span>
