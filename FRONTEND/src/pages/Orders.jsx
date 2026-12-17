@@ -222,9 +222,7 @@ export default function Orders() {
                   View Details
                 </Link>
                 {filterRole === 'buyer' && order.status === 'delivered' && (
-                  <button className="flex-1 bg-yellow-500 hover:bg-yellow-600 text-white py-2 rounded-lg font-semibold transition">
-                    Leave Review
-                  </button>
+                  <button type="button" onClick={() => setReviewOrderId(order._id)} className="flex-1 bg-yellow-500 hover:bg-yellow-600 text-white py-2 rounded-lg font-semibold transition">Leave Review</button>
                 )}
               </div>
               {reviewOrderId === order._id && <form onSubmit={submitReview} className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
