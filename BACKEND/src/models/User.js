@@ -23,7 +23,14 @@ const UserSchema = new mongoose.Schema({
   rating: { type: Number, default: 5, min: 0, max: 5 },
   completedTransactions: { type: Number, default: 0 },
   profilePhoto: String,
-  bio: String
+  bio: String,
+  followers: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+  following: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+  isIdVerified: { type: Boolean, default: false },
+  isFarmVerified: { type: Boolean, default: false },
+  isTopSeller: { type: Boolean, default: false },
+  transporterAvailability: { type: Boolean, default: false },
+  coordinates: { latitude: Number, longitude: Number }
 }, { timestamps: true });
 
 UserSchema.pre('save', async function(next) {
