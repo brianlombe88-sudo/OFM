@@ -88,7 +88,7 @@ export default function TransporterDashboard() {
   const completed = deliveries.filter(delivery => delivery.status === 'delivered')
 
   return (
-    <div className="dashboard-shell space-y-7">
+    <div className="dashboard-shell transporter-workspace space-y-7">
       <header className="dashboard-hero">
         <div><p className="section-kicker !text-green-100">OFM logistics</p><h1>Delivery workspace</h1><p>Browse available delivery requests and manage jobs assigned to you.</p></div>
         <Link to="/market" className="btn-secondary">Marketplace</Link>

@@ -28,7 +28,7 @@ export default function OrderDetailView() {
     return () => { active = false }
   }, [id, token, navigate])
 
-  if (loading) return <div className="page-shell"><div className="dashboard-loading">Loading order details…</div></div>
+  if (loading) return <div className="page-shell order-detail-page"><div className="dashboard-loading">Loading order details…</div></div>
   if (error || !order) return <div className="page-shell"><div role="alert" className="catalog-state">{error || 'Order not found.'}<p><Link to="/orders" className="btn-secondary">Back to orders</Link></p></div></div>
 
   const currency = order.currency || order.product?.currency
@@ -41,7 +41,7 @@ export default function OrderDetailView() {
         <h1 className="display-heading text-4xl">Order #{String(order._id).slice(-8).toUpperCase()}</h1>
         <p className="mt-2 text-gray-600">{order.createdAt ? new Date(order.createdAt).toLocaleString() : ''}</p>
       </header>
-      <div className="grid gap-5 lg:grid-cols-[1.2fr_.8fr]">
+      <div className="order-detail-layout grid gap-5 lg:grid-cols-[1.2fr_.8fr]">
         <section className="dashboard-panel">
           <div className="flex items-start justify-between gap-3"><div><p className="section-kicker">Produce</p><h2>{order.product?.title || 'Farm order'}</h2></div><span className="status-pill">{order.status}</span></div>
           {order.product?.images?.[0] && <img src={order.product.images[0]} alt={order.product.title || ''} className="mb-5 aspect-[1.8] w-full rounded-xl object-cover" />}

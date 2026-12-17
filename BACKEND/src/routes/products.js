@@ -7,11 +7,15 @@ const {
   getProduct,
   updateProduct,
   deleteProduct,
+  bulkUpdateProducts,
   getCategories
 } = require('../controllers/productController');
 const { auth, authorize } = require('../middleware/auth');
+const { toggleProductLike } = require('../controllers/socialController');
 
 router.get('/categories', getCategories);
+router.post('/bulk', auth, authorize(['farmer', 'marketeer', 'admin']), bulkUpdateProducts);
+router.post('/:id/like', auth, toggleProductLike);
 router.get('/mine', auth, authorize(['farmer', 'marketeer', 'admin']), getMyProducts);
 router.get('/', getProducts);
 router.get('/:id', getProduct);

@@ -50,7 +50,7 @@ export default function BuyerDashboard() {
   if (loading) return <div className="dashboard-shell"><div className="dashboard-loading">Loading your buyer workspace…</div></div>
 
   return (
-    <div className="dashboard-shell space-y-7">
+    <div className="dashboard-shell buyer-workspace space-y-7">
       <header className="dashboard-hero">
         <div>
           <p className="section-kicker !text-green-100">Buyer workspace</p>

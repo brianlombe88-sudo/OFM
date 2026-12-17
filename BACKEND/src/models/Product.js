@@ -19,7 +19,10 @@ const ProductSchema = new mongoose.Schema({
   seller: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   isSoldOut: { type: Boolean, default: false },
   rating: { type: Number, default: 5, min: 0, max: 5 },
-  reviewCount: { type: Number, default: 0 }
+  reviewCount: { type: Number, default: 0 },
+  likes: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+  views: { type: Number, default: 0 },
+  isPaused: { type: Boolean, default: false }
 }, { timestamps: true });
 
 module.exports = mongoose.model('Product', ProductSchema);

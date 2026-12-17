@@ -49,7 +49,23 @@ async function connectDatabase() {
 // Middleware
 app.use(cors());
 // Product photos are compressed in the browser and stored with the product.
-app.use(express.json({ limit: '3mb' }));
+app.use(express.json({ limit: '8mb' }));
+
+// Public community counts (active accounts only)
+app.get('/api/community/stats', async (req, res) => {
+  try {
+    const User = require('./models/User');
+    const [farmers, buyers, transporters] = await Promise.all([
+      User.countDocuments({ role: 'farmer', isActive: true }),
+      User.countDocuments({ role: 'buyer', isActive: true }),
+      User.countDocuments({ role: 'transporter', isActive: true })
+    ]);
+    res.set('Cache-Control', 'public, max-age=60');
+    res.json({ stats: { farmers, buyers, transporters } });
+  } catch (error) {
+    res.status(500).json({ message: 'Community statistics are temporarily unavailable.' });
+  }
+});
 
 // Routes
 app.get('/', (req, res) => {
@@ -67,6 +83,8 @@ app.use('/api/orders', require('./routes/orders'));
 app.use('/api/delivery', require('./routes/delivery'));
 app.use('/api/review', require('./routes/review'));
 app.use('/api/admin', require('./routes/admin'));
+app.use('/api/users', require('./routes/users'));
+app.use('/api/analytics', require('./routes/analytics'));
 
 // ==================== START SERVER ====================
 

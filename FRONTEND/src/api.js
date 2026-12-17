@@ -45,21 +45,52 @@ export async function waitForBackend() {
   throw new Error('The marketplace is unavailable right now. Please try again shortly.')
 }
 
-async function submitAuthRequest(path, data) {
-  let response
+async function sendAuthRequest(path, data, timeoutMs) {
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), timeoutMs)
+
   try {
-    response = await fetch(`${API_URL}${path}`, {
+    return await fetch(`${API_URL}${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
+      body: JSON.stringify(data),
+      signal: controller.signal
     })
+  } finally {
+    clearTimeout(timeout)
+  }
+}
+
+async function submitAuthRequest(path, data) {
+  try {
+    // Bound the first attempt so a sleeping or unreachable backend cannot
+    // leave the sign-in/register button spinning indefinitely.
+    let response
+    try {
+      response = await sendAuthRequest(path, data, 12000)
+    } catch (error) {
+      if (error instanceof TypeError && IS_LOCAL_BACKEND) {
+        throw new Error('The local OFM backend is not reachable. Start the backend, or sign in at https://ofm-nine.vercel.app/login.')
+      }
+      if (!IS_RENDER_BACKEND) throw error
+
+      // A timeout/network failure may mean Render is still waking up.
+      await waitForBackend()
+      response = await sendAuthRequest(path, data, 20000)
+    }
+
+    if (IS_RENDER_BACKEND && [502, 503, 504].includes(response.status)) {
+      await waitForBackend()
+      response = await sendAuthRequest(path, data, 20000)
+    }
+
+    return await response.json()
   } catch (error) {
-    if (error instanceof TypeError && IS_LOCAL_BACKEND) {
-      throw new Error('The local OFM backend is not reachable. Start the backend, or sign in at https://ofm-nine.vercel.app/login.')
+    if (error.name === 'AbortError') {
+      throw new Error('The OFM server did not respond in time. Please try again.')
     }
     throw error
   }
-  return response.json()
 }
 
 async function fetchReadJson(url, options = {}) {
@@ -176,38 +207,31 @@ export async function getCart(token) {
 }
 
 export async function addToCart(productId, quantity, token) {
-  const res = await fetch(`${API_URL}/api/cart/add`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ productId, quantity })
-  })
-  return res.json();
+  const res = await fetch(`${API_URL}/api/cart/add`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ productId, quantity }) })
+  const data = await res.json()
+  if (res.ok) window.dispatchEvent(new Event('ofm:cart-updated'))
+  return data
 }
 
 export async function removeFromCart(productId, token) {
-  const res = await fetch(`${API_URL}/api/cart/remove`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ productId })
-  })
-  return res.json();
+  const res = await fetch(`${API_URL}/api/cart/remove`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ productId }) })
+  const data = await res.json()
+  if (res.ok) window.dispatchEvent(new Event('ofm:cart-updated'))
+  return data
 }
 
 export async function updateCartItem(productId, quantity, token) {
-  const res = await fetch(`${API_URL}/api/cart/update`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ productId, quantity })
-  })
-  return res.json();
+  const res = await fetch(`${API_URL}/api/cart/update`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ productId, quantity }) })
+  const data = await res.json()
+  if (res.ok) window.dispatchEvent(new Event('ofm:cart-updated'))
+  return data
 }
 
 export async function clearCart(token) {
-  const res = await fetch(`${API_URL}/api/cart/clear`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}` }
-  })
-  return res.json();
+  const res = await fetch(`${API_URL}/api/cart/clear`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } })
+  const data = await res.json()
+  if (res.ok) window.dispatchEvent(new Event('ofm:cart-updated'))
+  return data
 }
 
 // Orders
@@ -262,11 +286,11 @@ export async function confirmPayment(orderId, paymentRef, token) {
 }
 
 // Reviews
-export async function createReview(orderId, rating, comment, type, token) {
+export async function createReview(orderId, rating, comment, type, token, tags = []) {
   const res = await fetch(`${API_URL}/api/review`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ orderId, rating, comment, type })
+    body: JSON.stringify({ orderId, rating, comment, type, tags })
   })
   return res.json();
 }
@@ -326,4 +350,33 @@ export async function getAdminProducts(token, page = 1) {
   return fetch(`${API_URL}/api/admin/products?${params}`, {
     headers: { Authorization: `Bearer ${token}` }
   }).then(res => res.json())
+}
+
+// Public community counts for the marketplace landing page
+export async function getCommunityStats() {
+  return fetchReadJson(`${API_URL}/api/community/stats`)
+}
+
+export async function trackAnalyticsEvent(event) {
+  try {
+    const res = await fetch(`${API_URL}/api/analytics/event`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(event), keepalive: true })
+    return res.ok
+  } catch { return false }
+}
+export async function getSellerAnalytics(token) {
+  return fetchReadJson(`${API_URL}/api/analytics/seller`, { headers: { Authorization: `Bearer ${token}` } })
+}
+export async function getPublicProfile(userId) { return fetchReadJson(`${API_URL}/api/users/${userId}`) }
+export async function followUser(userId, token) {
+  const res = await fetch(`${API_URL}/api/users/${userId}/follow`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } })
+  return res.json()
+}
+export async function likeProduct(productId, token) {
+  const res = await fetch(`${API_URL}/api/products/${productId}/like`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } })
+  return res.json()
+}
+export async function bulkUpdateProducts(productIds, action, value, token) {
+  const payload = { productIds, action, ...(action === 'discount' ? { percent: value } : action === 'stock' ? { quantity: value } : {}) }
+  const res = await fetch(`${API_URL}/api/products/bulk`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) })
+  return res.json()
 }

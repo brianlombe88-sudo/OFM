@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { addToCart as apiAddToCart, createOrder, getProduct, getProductReviews } from '../api'
+import { addToCart as apiAddToCart, createOrder, getProduct, getProductReviews, trackAnalyticsEvent, likeProduct } from '../api'
 import { formatCurrency, getProductCurrency } from '../utils/currency'
 
 function locationLabel(location = {}) {
@@ -19,6 +19,8 @@ export default function ProductDetails() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [working, setWorking] = useState(false)
+  const [liked, setLiked] = useState(false)
+  const [likeCount, setLikeCount] = useState(0)
 
   useEffect(() => {
     let active = true
@@ -28,7 +30,8 @@ export default function ProductDetails() {
       try {
         const result = await getProduct(id)
         if (!result.product) throw new Error(result.message || 'Product not found.')
-        if (active) setProduct(result.product)
+        if (active) { setProduct(result.product); setLikeCount(result.product.likes?.length || 0); const me = JSON.parse(localStorage.getItem('fm_user') || 'null'); setLiked(Boolean(me?.id && result.product.likes?.some(userId => String(userId) === String(me.id)))) }
+        trackAnalyticsEvent({ type: 'product_view', productId: id })
       } catch (requestError) {
         if (active) setError(requestError.message || 'Could not load this product.')
       } finally {
@@ -47,6 +50,13 @@ export default function ProductDetails() {
       .finally(() => { if (active) setReviewsLoading(false) })
     return () => { active = false }
   }, [id])
+
+  async function toggleLike() {
+    if (!token) { navigate('/login'); return }
+    const result = await likeProduct(id, token)
+    if (typeof result.liked === 'boolean') { setLiked(result.liked); setLikeCount(Number(result.likes) || 0) }
+    else setNotice(result.message || 'Could not update like.')
+  }
 
   async function purchase(action) {
     if (!token) {
@@ -73,7 +83,7 @@ export default function ProductDetails() {
     }
   }
 
-  if (loading) return <div className="page-shell"><div className="dashboard-loading">Loading product details…</div></div>
+  if (loading) return <div className="page-shell product-detail-page"><div className="dashboard-loading">Loading product details…</div></div>
   if (error || !product) return <div className="page-shell"><div className="catalog-state" role="alert">{error || 'Product not found.'}<p><Link className="btn-secondary" to="/market">Back to marketplace</Link></p></div></div>
 
   const currency = getProductCurrency(product)
@@ -86,24 +96,24 @@ export default function ProductDetails() {
   return (
     <div className="page-shell">
       <Link to="/market" className="mb-5 inline-flex font-semibold text-green-800 hover:underline">← Marketplace</Link>
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(360px,.9fr)]">
-        <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
+      <div className="product-detail-layout grid gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(360px,.9fr)]">
+        <div className="product-gallery overflow-hidden rounded-2xl border border-gray-200 bg-white">
           {product.images?.[0]
             ? <img src={product.images[0]} alt={product.title} className="aspect-[1.2] w-full object-cover" />
             : <div className="product-card-placeholder aspect-[1.2] text-5xl">OFM</div>}
           {product.images?.length > 1 && <div className="grid grid-cols-4 gap-2 p-3">{product.images.slice(1, 5).map((image, index) => <img key={`${image}-${index}`} src={image} alt={`${product.title} view ${index + 2}`} className="aspect-square w-full rounded-lg object-cover" />)}</div>}
         </div>
 
-        <section>
+        <section className="product-detail-info">
           <div className="section-kicker">{product.category || 'Farm produce'}</div>
           <h1 className="display-heading mt-2 text-4xl text-gray-900 sm:text-5xl">{product.title}</h1>
           <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-gray-600">
             {averageRating && <span><strong className="text-amber-700">★ {averageRating}</strong> · {reviews.length} reviews</span>}
-            <span>{location || 'Location not listed'}</span>
+            <span>{location || 'Location not listed'}</span><button type="button" onClick={toggleLike} className="font-bold text-green-800" aria-pressed={liked}>{liked ? '♥ Liked' : '♡ Like'} · {likeCount}</button>
           </div>
           <p className="mt-6 whitespace-pre-line leading-7 text-gray-700">{product.description || 'The seller has not added a description yet.'}</p>
 
-          <div className="surface-card mt-7 p-5 sm:p-7">
+          <div className="surface-card product-purchase-card mt-7 p-5 sm:p-7">
             <div className="flex flex-wrap items-start justify-between gap-4 border-b border-gray-100 pb-5">
               <div>
                 <p className="text-sm text-gray-500">Price per {product.unit || 'unit'}</p>
@@ -140,7 +150,7 @@ export default function ProductDetails() {
         </section>
       </div>
 
-      <section className="mt-12 border-t border-gray-200 pt-8">
+      <section className="product-reviews mt-12 border-t border-gray-200 pt-8">
         <p className="section-kicker">Buyer feedback</p>
         <h2 className="display-heading mb-5 text-3xl">Product reviews</h2>
         {reviewsLoading ? <p className="text-gray-500">Loading reviews…</p> : reviews.length ? (

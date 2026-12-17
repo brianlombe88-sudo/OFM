@@ -106,14 +106,14 @@ export default function Cart() {
   }, new Map())
 
   return (
-    <div className="page-shell">
-      <h1 className="text-4xl font-bold mb-8">🛒 Shopping Cart</h1>
+    <div className="page-shell cart-page">
+      <header className="cart-page-heading"><p className="section-kicker">Your selected produce</p><h1 className="display-heading text-4xl sm:text-5xl">Shopping cart</h1><p>Review quantities, delivery preferences and totals before placing your order.</p></header>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <div className="cart-layout grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Cart Items */}
         <div className="lg:col-span-2">
           {cart.length === 0 ? (
-            <div className="bg-white p-8 rounded-lg shadow-md text-center">
+            <div className="cart-empty-state bg-white p-8 rounded-lg shadow-md text-center">
               <p className="text-gray-600 mb-4">Your cart is empty</p>
               <Link to="/market" className="text-green-600 font-semibold hover:underline">
                 Continue Shopping →
@@ -122,7 +122,7 @@ export default function Cart() {
           ) : (
             <div className="space-y-4">
               {cart.map((item) => (
-                <div key={item.product._id} className="bg-white p-6 rounded-lg shadow-md">
+                <div key={item.product._id} className="cart-item-card bg-white p-6 rounded-lg shadow-md">
                   <div className="flex gap-4">
                     {/* Product Image */}
                     {item.product.images?.[0]
@@ -173,7 +173,7 @@ export default function Cart() {
 
         {/* Checkout Summary */}
         <div className="lg:col-span-1">
-          <div className="bg-white p-6 rounded-lg shadow-md sticky top-4">
+          <div className="cart-summary bg-white p-6 rounded-lg shadow-md sticky top-4">
             <h3 className="text-2xl font-bold mb-6">Order Summary</h3>
 
             {/* Delivery Method */}
