@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { addToCart as apiAddToCart, createOrder, getProduct, getProductReviews, trackAnalyticsEvent } from '../api'
+import { addToCart as apiAddToCart, createOrder, getProduct, getProductReviews, trackAnalyticsEvent, likeProduct } from '../api'
 import { formatCurrency, getProductCurrency } from '../utils/currency'
 
 function locationLabel(location = {}) {
@@ -19,6 +19,8 @@ export default function ProductDetails() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [working, setWorking] = useState(false)
+  const [liked, setLiked] = useState(false)
+  const [likeCount, setLikeCount] = useState(0)
 
   useEffect(() => {
     let active = true
@@ -28,7 +30,7 @@ export default function ProductDetails() {
       try {
         const result = await getProduct(id)
         if (!result.product) throw new Error(result.message || 'Product not found.')
-        if (active) setProduct(result.product)
+        if (active) { setProduct(result.product); setLikeCount(result.product.likes?.length || 0); const me = JSON.parse(localStorage.getItem('fm_user') || 'null'); setLiked(Boolean(me?.id && result.product.likes?.some(userId => String(userId) === String(me.id)))) }
         trackAnalyticsEvent({ type: 'product_view', productId: id })
       } catch (requestError) {
         if (active) setError(requestError.message || 'Could not load this product.')
@@ -48,6 +50,13 @@ export default function ProductDetails() {
       .finally(() => { if (active) setReviewsLoading(false) })
     return () => { active = false }
   }, [id])
+
+  async function toggleLike() {
+    if (!token) { navigate('/login'); return }
+    const result = await likeProduct(id, token)
+    if (typeof result.liked === 'boolean') { setLiked(result.liked); setLikeCount(Number(result.likes) || 0) }
+    else setNotice(result.message || 'Could not update like.')
+  }
 
   async function purchase(action) {
     if (!token) {
@@ -100,7 +109,7 @@ export default function ProductDetails() {
           <h1 className="display-heading mt-2 text-4xl text-gray-900 sm:text-5xl">{product.title}</h1>
           <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-gray-600">
             {averageRating && <span><strong className="text-amber-700">★ {averageRating}</strong> · {reviews.length} reviews</span>}
-            <span>{location || 'Location not listed'}</span>
+            <span>{location || 'Location not listed'}</span><button type="button" onClick={toggleLike} className="font-bold text-green-800" aria-pressed={liked}>{liked ? '♥ Liked' : '♡ Like'} · {likeCount}</button>
           </div>
           <p className="mt-6 whitespace-pre-line leading-7 text-gray-700">{product.description || 'The seller has not added a description yet.'}</p>
 
