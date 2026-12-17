@@ -11,7 +11,7 @@ export default function Home() {
   const updateProducts=useCallback(()=>{},[])
   useEffect(()=>{getCommunityStats().then(data=>setStats(data.stats||null)).catch(()=>{})},[])
   function submit(e){e.preventDefault();navigate(search.trim()?'/market?q='+encodeURIComponent(search.trim()):'/market')}
-  const items=[['farmers','users','Verified farmers'],['buyers','user','Active buyers'],['transporters','truck','Delivery partners']]
+  const items=[['farmers','users','Registered farmers'],['buyers','user','Active buyers'],['transporters','truck','Delivery partners']]
   return <main className="ofm-feed">
     <div className="ofm-feed-tools">
       <form className="ofm-feed-search" onSubmit={submit}><Icon name="search"/><input aria-label="Search marketplace" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search produce, farms…"/><button aria-label="Search"><Icon name="search"/></button></form>
