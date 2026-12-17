@@ -4,7 +4,7 @@ const Product = require('../models/Product');
 
 const createReview = async (req, res) => {
   try {
-    const { orderId, rating, comment, type = 'product' } = req.body;
+    const { orderId, rating, comment, type = 'product', tags = [] } = req.body;
     
     const order = await Order.findById(orderId);
     if (!order) return res.status(404).json({ message: 'Order not found' });
@@ -28,6 +28,7 @@ const createReview = async (req, res) => {
       reviewee: type === 'product' ? order.seller : order.seller, // could be seller or transporter
       rating: Math.min(5, Math.max(1, rating)),
       comment,
+      tags: Array.isArray(tags) ? tags.filter(tag => ['Fresh produce', 'Fast delivery', 'Accurate weight', 'Good communication', 'Fair price'].includes(tag)).slice(0, 5) : [],
       type
     });
 
