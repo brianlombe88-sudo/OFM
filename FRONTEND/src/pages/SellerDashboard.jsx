@@ -160,16 +160,19 @@ export default function SellerDashboard() {
   }
 
   async function selectImage(event) {
-    const file = event.target.files?.[0]
+    const files = Array.from(event.target.files || [])
     event.target.value = ''
-    if (!file) return
+    if (!files.length) return
+    const remaining = Math.max(0, 4 - (form.images || []).length)
+    if (!remaining) { setNotice('A listing can have up to four photos. Remove one to add another.'); return }
     setImageBusy(true)
     setNotice('')
     try {
-      const image = await compressImage(file)
-      setForm(current => ({ ...current, images: [image] }))
+      const images = await Promise.all(files.slice(0, remaining).map(compressImage))
+      setForm(current => ({ ...current, images: [...(current.images || []), ...images] }))
+      if (files.length > remaining) setNotice('Only four photos can be saved per listing; the first available photos were added.')
     } catch (error) {
-      setNotice(error.message || 'Could not process the selected image.')
+      setNotice(error.message || 'Could not process the selected photos.')
     } finally {
       setImageBusy(false)
     }
@@ -306,10 +309,10 @@ export default function SellerDashboard() {
             <label className="text-sm font-semibold text-gray-700">Town<input name="location.town" value={form.location?.town || ''} onChange={updateField} className="mt-1" placeholder="Town" /></label>
             <label className="text-sm font-semibold text-gray-700 sm:col-span-2">Description<textarea name="description" value={form.description || ''} onChange={updateField} rows="3" maxLength="1500" className="mt-1" placeholder="Tell buyers about freshness, variety, or harvest date" /></label>
             <div className="sm:col-span-2">
-              <span className="text-sm font-semibold text-gray-700">Product photo</span>
+              <span className="text-sm font-semibold text-gray-700">Product photos (up to 4)</span>
               <div className="mt-2 flex flex-wrap items-center gap-4 rounded-xl border border-dashed border-gray-300 p-4">
-                {form.images?.[0] ? <img src={form.images[0]} alt="Product preview" className="h-24 w-24 rounded-lg object-cover" /> : <div className="flex h-24 w-24 items-center justify-center rounded-lg bg-green-50 text-green-800"><Icon name="image" size={30}/></div>}
-                <div className="min-w-0 flex-1"><p className="text-sm text-gray-600">Choose a clear photo of your produce. Images are resized before saving.</p><label className="mt-2 inline-flex cursor-pointer rounded-lg border border-green-700 px-3 py-2 text-sm font-bold text-green-800 hover:bg-green-50">{imageBusy ? 'Preparing photo…' : 'Choose image'}<input type="file" accept="image/*" onChange={selectImage} disabled={imageBusy} className="sr-only" /></label>{form.images?.length > 0 && <button type="button" onClick={() => setForm(current => ({ ...current, images: [] }))} className="ml-3 !bg-transparent !p-0 text-sm text-red-700 underline">Remove photo</button>}</div>
+                <div className="flex flex-wrap gap-2">{(form.images || []).map((image, index) => <div key={`${index}-${image.slice(0,24)}`} className="relative"><img src={image} alt={`Product photo ${index + 1}`} className="h-20 w-20 rounded-lg object-cover" /><button type="button" aria-label={`Remove photo ${index + 1}`} onClick={() => setForm(current => ({ ...current, images: current.images.filter((_, i) => i !== index) }))} className="absolute -right-1 -top-1 !min-h-6 !h-6 !w-6 rounded-full !bg-red-700 !p-0 text-xs text-white">×</button></div>)}{(!form.images || form.images.length === 0) && <div className="flex h-20 w-20 items-center justify-center rounded-lg bg-green-50 text-green-800"><Icon name="image" size={30}/></div>}</div>
+                <div className="min-w-0 flex-1"><p className="text-sm text-gray-600">Select several clear photos at once. Images are resized before saving.</p><label className="mt-2 inline-flex cursor-pointer rounded-lg border border-green-700 px-3 py-2 text-sm font-bold text-green-800 hover:bg-green-50">{imageBusy ? 'Preparing photos…' : 'Choose photos'}<input type="file" accept="image/*" multiple onChange={selectImage} disabled={imageBusy || (form.images || []).length >= 4} className="sr-only" /></label>{form.images?.length > 0 && <button type="button" onClick={() => setForm(current => ({ ...current, images: [] }))} className="ml-3 !bg-transparent !p-0 text-sm text-red-700 underline">Remove all</button>}</div>
               </div>
             </div>
             <div className="flex flex-wrap gap-3 pt-2 sm:col-span-2"><button type="submit" disabled={saving || imageBusy} className="rounded-lg !bg-green-700 px-5 py-3 font-bold text-white disabled:opacity-60">{saving ? 'Saving…' : editingId ? 'Save changes' : 'Publish product'}</button><button type="button" onClick={closeEditor} className="!bg-gray-100 px-5 py-3 font-bold !text-gray-700">Cancel</button></div>
