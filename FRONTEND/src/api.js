@@ -235,11 +235,11 @@ export async function clearCart(token) {
 }
 
 // Orders
-export async function checkout(items, deliveryMethod, deliveryAddress, token) {
+export async function checkout(items, deliveryMethod, deliveryAddress, paymentMethod, token) {
   const res = await fetch(`${API_URL}/api/orders/checkout`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ items, deliveryMethod, deliveryAddress })
+    body: JSON.stringify({ items, deliveryMethod, deliveryAddress, paymentMethod })
   })
   return res.json();
 }
