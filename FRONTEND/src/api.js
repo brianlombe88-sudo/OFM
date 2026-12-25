@@ -415,13 +415,19 @@ export async function getMarketPrices(filters = {}) {
   if (filters.province) params.set('province', filters.province)
   if (filters.category) params.set('category', filters.category)
   if (filters.currency) params.set('currency', filters.currency)
-  const summary = await fetchReadJson(`${API_URL}/api/market-prices?${params}`)
-  if (Array.isArray(summary?.prices)) return summary
 
-  // Compatibility path while the dedicated summary endpoint is being
-  // promoted to the API environment: summarize actual public listings.
+  // Some deployed API versions do not yet expose this endpoint. Check that
+  // the response is JSON before trying to use it; HTML error pages must never
+  // be passed to JSON parsing or shown to marketplace users.
+  try {
+    const summary = await fetchReadJson(`${API_URL}/api/market-prices?${params}`)
+    if (Array.isArray(summary?.prices)) return summary
+  } catch {
+    // Continue with the public-listings compatibility path below.
+  }
+
   const listingResult = await getProducts({ limit: 100 })
-  const listings = listingResult.products || []
+  const listings = Array.isArray(listingResult?.products) ? listingResult.products : []
   const groups = new Map()
   listings.filter(item => !item.isSoldOut && !item.isPaused && Number(item.price) > 0).forEach(item => {
     const currencyCode = item.currency || 'NGN'
