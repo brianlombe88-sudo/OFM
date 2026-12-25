@@ -80,6 +80,26 @@ const updateUserStatus = async (req, res) => {
   }
 };
 
+
+const listListings = async (req, res) => {
+  try {
+    const page = Math.max(1, Math.min(10000, Number(req.query.page) || 1));
+    const limit = Math.max(1, Math.min(50, Number(req.query.limit) || 30));
+    const filter = {};
+    if (req.query.q) {
+      const q = String(req.query.q).trim().slice(0, 100).replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\const moderateProduct = async (req, res) => {');
+      filter.$or = [{ title: { $regex: q, $options: 'i' } }, { description: { $regex: q, $options: 'i' } }, { category: { $regex: q, $options: 'i' } }];
+    }
+    const [products, total] = await Promise.all([
+      Product.find(filter).populate('seller', 'name email role').sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(),
+      Product.countDocuments(filter)
+    ]);
+    res.json({ products, total, page, pages: Math.ceil(total / limit) });
+  } catch (error) {
+    res.status(500).json({ message: 'Unable to load marketplace listings.' });
+  }
+};
+
 const moderateProduct = async (req, res) => {
   try {
     const { productId, action } = req.body || {};
@@ -180,4 +200,4 @@ const listAuditLogs = async (req, res) => {
   }
 };
 
-module.exports = { listUsers, updateUserStatus, moderateProduct, createFeaturedPromotion, listPromotions, listSecurityAlerts, updateSecurityAlert, listAuditLogs };
+module.exports = { listUsers, listListings, updateUserStatus, moderateProduct, createFeaturedPromotion, listPromotions, listSecurityAlerts, updateSecurityAlert, listAuditLogs };
