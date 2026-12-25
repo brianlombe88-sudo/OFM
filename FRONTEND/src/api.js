@@ -276,6 +276,22 @@ export async function updateOrderStatus(id, status, token) {
   return res.json();
 }
 
+export async function confirmDelivery(orderId, token) {
+  const res = await fetch(`${API_URL}/api/orders/${orderId}/confirm-delivery`, {
+    method: 'POST', headers: { Authorization: `Bearer ${token}` }
+  })
+  return res.json()
+}
+
+export async function openOrderDispute(orderId, reason, description, token) {
+  const res = await fetch(`${API_URL}/api/orders/${orderId}/disputes`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ reason, description })
+  })
+  return res.json()
+}
+
 export async function confirmPayment(orderId, paymentRef, token) {
   const res = await fetch(`${API_URL}/api/orders/payment/confirm`, {
     method: 'POST',
