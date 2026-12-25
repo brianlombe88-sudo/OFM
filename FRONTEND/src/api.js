@@ -382,6 +382,9 @@ export async function trackAnalyticsEvent(event) {
 export async function getSellerAnalytics(token) {
   return fetchReadJson(`${API_URL}/api/analytics/seller`, { headers: { Authorization: `Bearer ${token}` } })
 }
+export async function getAdminIntelligence(token) {
+  return fetchReadJson(`${API_URL}/api/analytics/admin`, { headers: { Authorization: `Bearer ${token}` } })
+}
 export async function getPublicProfile(userId) { return fetchReadJson(`${API_URL}/api/users/${userId}`) }
 export async function followUser(userId, token) {
   const res = await fetch(`${API_URL}/api/users/${userId}/follow`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } })
