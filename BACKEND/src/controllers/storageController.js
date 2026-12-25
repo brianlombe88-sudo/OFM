@@ -110,6 +110,7 @@ async function listRequests(req, res) {
   try {
     let filter = {};
     if (req.user.role === 'buyer') filter = { buyer: req.user._id };
+    else if (['farmer', 'marketeer'].includes(req.user.role)) filter = { seller: req.user._id };
     else if (req.user.role === 'facility_agent') {
       const facilities = await StorageFacility.find({ agents: req.user._id }).select('_id');
       filter = { facility: { $in: facilities.map(item => item._id) } };
