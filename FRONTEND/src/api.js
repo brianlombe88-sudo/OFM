@@ -415,5 +415,43 @@ export async function getMarketPrices(filters = {}) {
   if (filters.province) params.set('province', filters.province)
   if (filters.category) params.set('category', filters.category)
   if (filters.currency) params.set('currency', filters.currency)
-  return fetchReadJson(`${API_URL}/api/market-prices?${params}`)
+  const summary = await fetchReadJson(`${API_URL}/api/market-prices?${params}`)
+  if (Array.isArray(summary?.prices)) return summary
+
+  // Compatibility path while the dedicated summary endpoint is being
+  // promoted to the API environment: summarize actual public listings.
+  const listingResult = await getProducts({ limit: 100 })
+  const listings = listingResult.products || []
+  const groups = new Map()
+  listings.filter(item => !item.isSoldOut && !item.isPaused && Number(item.price) > 0).forEach(item => {
+    const currencyCode = item.currency || 'NGN'
+    const provinceName = item.location?.province || 'Not specified'
+    const categoryName = item.category || 'Other'
+    const unitName = item.unit || 'unit'
+    if (filters.province && filters.province !== provinceName) return
+    if (filters.category && filters.category !== categoryName) return
+    if (filters.currency && filters.currency !== currencyCode) return
+    const key = [categoryName, provinceName, currencyCode, unitName].join('|')
+    const group = groups.get(key) || { category: categoryName, province: provinceName, currency: currencyCode, unit: unitName, listingCount: 0, lowest: Infinity, highest: 0, total: 0, latestListing: item.createdAt }
+    const price = Number(item.price)
+    group.listingCount += 1
+    group.lowest = Math.min(group.lowest, price)
+    group.highest = Math.max(group.highest, price)
+    group.total += price
+    if (new Date(item.createdAt) > new Date(group.latestListing || 0)) group.latestListing = item.createdAt
+    groups.set(key, group)
+  })
+  const prices = Array.from(groups.values()).map(group => ({
+    ...group, average: Math.round(group.total / group.listingCount * 100) / 100,
+    lowest: Math.round(group.lowest * 100) / 100, highest: Math.round(group.highest * 100) / 100
+  })).sort((a, b) => a.province.localeCompare(b.province) || a.category.localeCompare(b.category))
+  return {
+    source: 'OFM active seller listings', priceType: 'asking_prices',
+    disclaimer: 'These are asking prices from active OFM listings, not verified market transaction prices or official market quotations.',
+    updatedAt: new Date().toISOString(), prices,
+    filters: {
+      provinces: [...new Set(listings.map(item => item.location?.province).filter(Boolean))].sort(),
+      categories: [...new Set(listings.map(item => item.category).filter(Boolean))].sort()
+    }
+  }
 }
