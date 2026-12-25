@@ -408,3 +408,12 @@ export async function markNotificationRead(id, token) {
   })
   return res.json()
 }
+
+// Public OFM asking-price summaries (not verified transaction prices)
+export async function getMarketPrices(filters = {}) {
+  const params = new URLSearchParams()
+  if (filters.province) params.set('province', filters.province)
+  if (filters.category) params.set('category', filters.category)
+  if (filters.currency) params.set('currency', filters.currency)
+  return fetchReadJson(`${API_URL}/api/market-prices?${params}`)
+}
