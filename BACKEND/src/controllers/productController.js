@@ -66,7 +66,7 @@ const getProducts = async (req, res) => {
       return res.status(400).json({ message: 'Invalid price range' });
     }
 
-    const filter = { isSoldOut: false, isPaused: { $ne: true } };
+    const filter = { isSoldOut: false, isPaused: { $ne: true }, isAdminHidden: { $ne: true } };
     const clauses = [];
 
     if (q) {
