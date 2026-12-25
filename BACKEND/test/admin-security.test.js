@@ -23,6 +23,6 @@ test('account and listing moderation metadata are schema-backed', () => {
   assert.ok(User.schema.path('isAdminDeleted'));
   assert.ok(User.schema.path('adminActionReason'));
   assert.ok(Product.schema.path('isAdminHidden'));
-  assert.ok(Product.schema.path('adminModeration'));
+  assert.ok(Product.schema.path('adminModeration.action'));
   assert.ok(Product.schema.path('isFeatured'));
 });
