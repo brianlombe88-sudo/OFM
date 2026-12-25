@@ -97,15 +97,19 @@ const createFeaturedPromotion = async (req, res) => {
   try {
     const { productId, startsAt, endsAt } = req.body || {};
     const reason = cleanReason(req.body?.reason);
-    const start = new Date(startsAt);
+    const start = startsAt ? new Date(startsAt) : new Date();
     const end = new Date(endsAt);
     if (!validId(productId) || !Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) ||
-        start <= new Date() || end <= start || end - start > 30 * 24 * 60 * 60 * 1000 || reason.length < 8) {
-      return res.status(400).json({ message: 'Provide a future start/end date (maximum 30 days) and a reason of at least 8 characters.' });
+        start > new Date(Date.now() + 60 * 1000) || end <= new Date() || end <= start ||
+        end - start > 30 * 24 * 60 * 60 * 1000 || reason.length < 8) {
+      return res.status(400).json({ message: 'Feature a listing now, set an end date within 30 days, and provide a reason of at least 8 characters.' });
     }
     const product = await Product.findById(productId);
     if (!product || product.isPaused || product.isSoldOut) return res.status(404).json({ message: 'An active listing is required.' });
-    const promotion = await Promotion.create({ product: product._id, seller: product.seller, type: 'featured', status: 'scheduled', startsAt: start, endsAt: end, createdBy: req.user._id, approvedBy: req.user._id, auditReason: reason });
+    const promotion = await Promotion.create({ product: product._id, seller: product.seller, type: 'featured', status: 'active', startsAt: start, endsAt: end, createdBy: req.user._id, approvedBy: req.user._id, auditReason: reason });
+    product.isFeatured = true;
+    product.featuredUntil = end;
+    await product.save();
     await audit(req, 'listing_featured', 'promotion', promotion._id, reason, { productId: String(product._id), startsAt: start, endsAt: end });
     res.status(201).json({ promotion, message: 'Featured placement scheduled.' });
   } catch (error) {
