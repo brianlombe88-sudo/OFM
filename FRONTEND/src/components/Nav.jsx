@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom'
 import Icon from './Icon'
-import { getCart, getOrders } from '../api'
+import { getCart, getNotifications } from '../api'
 
 function getUser() {
   try { return JSON.parse(localStorage.getItem('fm_user') || 'null') }
@@ -39,10 +39,9 @@ export default function Nav() {
   useEffect(() => {
     if (!token || !['farmer', 'marketeer', 'admin'].includes(user?.role)) { setOrderAlerts(0); return }
     let active = true
-    getOrders('seller', token).then(data => {
+    getNotifications(token).then(data => {
       if (!active) return
-      const pending = (data.orders || []).filter(order => ['pending', 'paid', 'processing', 'ready'].includes(order.status)).length
-      setOrderAlerts(pending)
+      setOrderAlerts(data.unreadCount || 0)
     }).catch(() => { if (active) setOrderAlerts(0) })
     return () => { active = false }
   }, [token, location.pathname, user?.role])
