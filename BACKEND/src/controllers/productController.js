@@ -66,7 +66,7 @@ const getProducts = async (req, res) => {
       return res.status(400).json({ message: 'Invalid price range' });
     }
 
-    const filter = { isSoldOut: false, isPaused: { $ne: true } };
+    const filter = { isSoldOut: false, isPaused: { $ne: true }, isAdminHidden: { $ne: true } };
     const clauses = [];
 
     if (q) {
@@ -86,6 +86,7 @@ const getProducts = async (req, res) => {
       }
     }
     if (clauses.length) filter.$and = clauses;
+    filter.$and = [...(filter.$and || []), { $or: [{ isFeatured: { $ne: true } }, { featuredUntil: { $gt: new Date() } }] }];
     if (min !== undefined || max !== undefined) {
       filter.price = {};
       if (min !== undefined) filter.price.$gte = min;
@@ -106,7 +107,7 @@ const getProducts = async (req, res) => {
         ? { price: -1, createdAt: -1 }
         : { createdAt: -1 };
     const products = await Product.find(filter)
-      .sort(sortOrder)
+      .sort({ isFeatured: -1, ...sortOrder })
       .skip(skip)
       .limit(limitNumber)
       .populate('seller', 'name role defaultCurrency rating location.province location.district location.town');
@@ -126,7 +127,7 @@ const getProduct = async (req, res) => {
     }
     const product = await Product.findById(req.params.id)
       .populate('seller', 'name role defaultCurrency rating completedTransactions location.province location.district location.town');
-    if (!product) return res.status(404).json({ message: 'Product not found' });
+    if (!product || product.isAdminHidden) return res.status(404).json({ message: 'Product not found' });
     res.json({ product });
   } catch (error) {
     console.error('Get product failed', error);
@@ -167,8 +168,8 @@ const deleteProduct = async (req, res) => {
     }
     const product = await Product.findById(req.params.id);
     if (!product) return res.status(404).json({ message: 'Product not found' });
-    if (!product.seller.equals(req.user._id) && req.user.role !== 'admin') {
-      return res.status(403).json({ message: 'Not authorized' });
+    if (!product.seller.equals(req.user._id)) {
+      return res.status(403).json({ message: req.user.role === 'admin' ? 'Use the admin moderation centre to hide listings while preserving marketplace records.' : 'Not authorized' });
     }
     await Product.findByIdAndDelete(req.params.id);
     res.json({ message: 'Product deleted' });

@@ -31,6 +31,11 @@ const UserSchema = new mongoose.Schema({
   isTopSeller: { type: Boolean, default: false },
   transporterAvailability: { type: Boolean, default: false },
   isFacilityAgent: { type: Boolean, default: false },
+  adminDeactivatedAt: Date,
+  adminDeactivatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  adminActionReason: { type: String, default: '', maxlength: 1000 },
+  isAdminDeleted: { type: Boolean, default: false },
+  adminDeletedAt: Date,
   coordinates: { latitude: Number, longitude: Number }
 }, { timestamps: true });
 

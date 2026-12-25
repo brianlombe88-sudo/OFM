@@ -485,3 +485,45 @@ export async function updateStorageFacility(id, status, token) { return fetch(`$
 export async function getStorageRequests(token) { return fetch(`${API_URL}/api/storage/requests`, { headers: { Authorization: `Bearer ${token}` } }).then(res => res.json()) }
 export async function createStorageRequest(payload, token) { return fetch(`${API_URL}/api/storage/requests`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) }).then(res => res.json()) }
 export async function updateStorageRequest(id, action, note, token) { return fetch(`${API_URL}/api/storage/requests/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ action, note }) }).then(res => res.json()) }
+
+
+// Private Admin Control & Security Centre
+async function adminSecurityRequest(path, token, options = {}) {
+  const response = await fetch(`${API_URL}/api/admin/security${path}`, {
+    ...options,
+    headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), Authorization: `Bearer ${token}`, ...(options.headers || {}) }
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.message || 'Admin request failed.');
+  return data;
+}
+export async function getSecurityUsers(token, params = {}) {
+  const query = new URLSearchParams(params);
+  return adminSecurityRequest(`/users?${query}`, token);
+}
+export async function updateSecurityUser(token, payload) {
+  return adminSecurityRequest('/users/status', token, { method: 'PATCH', body: JSON.stringify(payload) });
+}
+export async function moderateSecurityListing(token, payload) {
+  return adminSecurityRequest('/listings/moderate', token, { method: 'PATCH', body: JSON.stringify(payload) });
+}
+export async function getSecurityAlerts(token, status = 'open') {
+  return adminSecurityRequest(`/security-alerts?status=${encodeURIComponent(status)}`, token);
+}
+export async function updateSecurityAlert(token, payload) {
+  return adminSecurityRequest('/security-alerts', token, { method: 'PATCH', body: JSON.stringify(payload) });
+}
+export async function getAdminAuditLogs(token) {
+  return adminSecurityRequest('/audit-logs', token);
+}
+export async function getAdminPromotions(token) {
+  return adminSecurityRequest('/promotions', token);
+}
+export async function featureAdminListing(token, payload) {
+  return adminSecurityRequest('/promotions/featured', token, { method: 'POST', body: JSON.stringify(payload) });
+}
+
+export async function getSecurityListings(token, params = {}) {
+  const query = new URLSearchParams(params);
+  return adminSecurityRequest(`/listings?${query}`, token);
+}
