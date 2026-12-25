@@ -4,6 +4,7 @@ const mongoose = require('mongoose');
 const User = require('../models/User');
 const { SUPPORTED_CURRENCIES, DEFAULT_CURRENCY } = require('../constants/currencies');
 const { getJwtSecret } = require('../services/jwtSecret');
+const { recordFailedLogin } = require('../services/securityMonitor');
 
 const validRoles = ['buyer', 'farmer', 'marketeer', 'transporter'];
 const profileFields = new Set(['name', 'phone', 'location', 'bio', 'profilePhoto', 'defaultCurrency']);
@@ -112,10 +113,16 @@ const login = async (req, res) => {
     }
     
     const user = await User.findOne({ email });
-    if (!user) return res.status(401).json({ message: 'Invalid credentials' });
+    if (!user) {
+      await recordFailedLogin(req, email);
+      return res.status(401).json({ message: 'Invalid credentials' });
+    }
     
     const isMatch = await user.comparePassword(password);
-    if (!isMatch) return res.status(401).json({ message: 'Invalid credentials' });
+    if (!isMatch) {
+      await recordFailedLogin(req, email);
+      return res.status(401).json({ message: 'Invalid credentials' });
+    }
     
     if (!user.isActive) return res.status(401).json({ message: 'Account deactivated' });
     
