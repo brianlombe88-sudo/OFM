@@ -10,6 +10,7 @@ export default function Cart() {
   const [checking, setChecking] = useState(false)
   const [deliveryMethod, setDeliveryMethod] = useState('pickup')
   const [deliveryAddress, setDeliveryAddress] = useState('')
+  const [paymentMethod, setPaymentMethod] = useState('cash_on_pickup')
 
   const token = localStorage.getItem('fm_token')
 
@@ -72,9 +73,9 @@ export default function Cart() {
         quantity: item.quantity
       }))
 
-      const res = await apiCheckout(items, deliveryMethod, deliveryAddress, token)
+      const res = await apiCheckout(items, deliveryMethod, deliveryAddress, paymentMethod, token)
       if (res.orders) {
-        alert('Orders created successfully!')
+        alert('Order requests placed. Payment has not been collected. Check Orders for seller updates.')
         await clearCart(token)
         navigate('/orders')
       } else {
@@ -216,6 +217,19 @@ export default function Cart() {
                 />
               </div>
             )}
+
+            <div className="mb-6 pb-6 border-b">
+              <label className="block font-semibold mb-3">Payment method</label>
+              <div className="space-y-3">
+                <label className="flex items-center gap-3 cursor-pointer">
+                  <input type="radio" name="paymentMethod" value={deliveryMethod === 'delivery' ? 'cash_on_delivery' : 'cash_on_pickup'}
+                    checked={paymentMethod === (deliveryMethod === 'delivery' ? 'cash_on_delivery' : 'cash_on_pickup')}
+                    onChange={event => setPaymentMethod(event.target.value)} className="w-4 h-4"/>
+                  <span>{deliveryMethod === 'delivery' ? 'Cash on delivery' : 'Cash on pickup'}</span>
+                </label>
+              </div>
+              <p className="mt-2 text-xs text-gray-500">Online Mobile Money and bank payments will appear when a verified payment provider is connected. No payment is taken at this step.</p>
+            </div>
 
             {/* Pricing */}
             <div className="mb-6 space-y-4 border-b pb-6 text-sm">
