@@ -127,7 +127,7 @@ const createFeaturedPromotion = async (req, res) => {
     const start = startsAt ? new Date(startsAt) : new Date();
     const end = new Date(endsAt);
     if (!validId(productId) || !Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) ||
-        start > new Date(Date.now() + 60 * 1000) || end <= new Date() || end <= start ||
+        start > new Date() || end <= new Date() || end <= start ||
         end - start > 30 * 24 * 60 * 60 * 1000 || reason.length < 8) {
       return res.status(400).json({ message: 'Feature a listing now, set an end date within 30 days, and provide a reason of at least 8 characters.' });
     }
@@ -147,6 +147,9 @@ const createFeaturedPromotion = async (req, res) => {
 
 const listPromotions = async (req, res) => {
   try {
+    const now = new Date();
+    await Promotion.updateMany({ status: 'active', endsAt: { $lte: now } }, { $set: { status: 'expired' } });
+    await Product.updateMany({ isFeatured: true, featuredUntil: { $lte: now } }, { $set: { isFeatured: false } });
     const promotions = await Promotion.find().populate('product', 'title price currency images').populate('seller', 'name email').sort({ createdAt: -1 }).limit(100);
     res.json({ promotions });
   } catch (error) {
