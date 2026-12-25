@@ -45,7 +45,7 @@ const updateUserStatus = async (req, res) => {
     }
     const target = await User.findById(userId);
     if (!target) return res.status(404).json({ message: 'Account not found.' });
-    if (target.email.toLowerCase() === OWNER_EMAIL || target.role === 'admin') {
+    if (target.email.toLowerCase() === OWNER_EMAIL || target.role === 'admin' || target.isAdminDeleted) {
       return res.status(403).json({ message: 'Administrator accounts are protected from this action.' });
     }
     target.isActive = action === 'reactivate';
@@ -72,8 +72,8 @@ const updateUserStatus = async (req, res) => {
       }
     }
     await target.save();
-    await audit(req, action === 'reactivate' ? 'user_reactivated' : 'user_suspended', 'user', target._id, reason, { role: target.role });
-    res.json({ message: action === 'reactivate' ? 'Account reactivated.' : 'Account access suspended.', user: { _id: target._id, name: target.name, email: target.email, role: target.role, isActive: target.isActive } });
+    await audit(req, action === 'reactivate' ? 'user_reactivated' : action === 'delete' ? 'user_anonymised' : 'user_suspended', 'user', target._id, reason, { role: target.role });
+    res.json({ message: action === 'reactivate' ? 'Account reactivated.' : action === 'delete' ? 'Account disabled and personal contact details anonymised.' : 'Account access suspended.', user: { _id: target._id, name: target.name, email: target.email, role: target.role, isActive: target.isActive } });
   } catch (error) {
     console.error('Admin account action failed', error.message);
     res.status(500).json({ message: 'Unable to update the account.' });
