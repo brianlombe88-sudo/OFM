@@ -53,7 +53,7 @@ export default function Nav() {
     { to: '/market', label: 'Market', icon: 'store' },
     { to: '/market-prices', label: 'Price Watch', icon: 'chart-no-axes-combined' },
     { to: '/negotiations', label: 'Offers', icon: 'handshake', auth: true, show: ['buyer', 'farmer', 'marketeer'].includes(user?.role) },
-    { to: '/storage', label: 'Storage', icon: 'warehouse', auth: true, show: ['buyer', 'farmer', 'marketeer', 'facility_agent', 'admin'].includes(user?.role) },
+    { to: '/storage', label: 'Storage', icon: 'warehouse', auth: true, show: ['buyer', 'farmer', 'marketeer', 'admin'].includes(user?.role) || Boolean(user?.isFacilityAgent) },
     { to: '/orders', label: 'Orders', icon: 'package', auth: true, show: ['buyer', 'farmer', 'marketeer', 'admin'].includes(user?.role) },
     { to: '/cart', label: 'Cart', icon: 'cart', auth: true, show: user?.role === 'buyer' },
     { to: '/add-product', label: 'Sell', icon: 'plus-circle', auth: true, show: canSell },
