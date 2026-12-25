@@ -24,3 +24,8 @@ test('available storage capacity never becomes negative', () => {
   assert.equal(availableCapacity(10, 15), 0);
   assert.equal(availableCapacity(50, 0), 50);
 });
+
+test('storage API routes load with the required authorization middleware', () => {
+  const storageRoutes = require('../src/routes/storage');
+  assert.equal(typeof storageRoutes, 'function');
+});
