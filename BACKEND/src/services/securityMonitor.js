@@ -44,6 +44,78 @@ async function recordFailedLogin(req, email) {
   }
 }
 
+async function recordSuccessfulLogin(req, user) {
+  try {
+    const ip = req.ip || req.socket?.remoteAddress || 'unknown';
+    const userAgent = String(req.get('user-agent') || '').slice(0, 300);
+    const deviceKey = fingerprint(`${ip}:${userAgent}`);
+    const priorLogin = await SecurityEvent.findOne({ type: 'successful_login', 'metadata.userId': String(user._id) });
+    const knownDevice = await SecurityEvent.exists({ type: 'successful_login', fingerprint: deviceKey, 'metadata.userId': String(user._id) });
+    await SecurityEvent.create({
+      type: 'successful_login',
+      fingerprint: deviceKey,
+      metadata: { userId: String(user._id), ip, userAgent }
+    });
+    if (priorLogin && !knownDevice) {
+      const alertKey = fingerprint(`new-login-environment:${user._id}:${deviceKey}`);
+      await SecurityAlert.findOneAndUpdate(
+        { fingerprint: alertKey, status: { $ne: 'resolved' } },
+        {
+          $setOnInsert: {
+            type: 'new_login_environment',
+            severity: 'medium',
+            title: 'Sign-in from a new device or network',
+            message: 'This account signed in from an environment not seen in its recent sign-in history. This can be normal; investigate only if the user does not recognise it.',
+            fingerprint: alertKey,
+            user: user._id,
+            metadata: { ip, userAgent }
+          },
+          $set: { lastSeenAt: new Date() },
+          $inc: { occurrenceCount: 1 }
+        },
+        { upsert: true, new: true }
+      );
+    }
+  } catch (error) {
+    console.error('Successful login monitoring failed', error.message);
+  }
+}
+
+async function recordMutationActivity(req) {
+  try {
+    if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) return;
+    const path = String(req.originalUrl || '').split('?')[0];
+    if (/^\\/api\\/(auth\\/(login|register|owner-setup)|analytics\\/event|notifications\\/[^/]+\\/read)$/.test(path)) return;
+    const ip = req.ip || req.socket?.remoteAddress || 'unknown';
+    const userAgent = String(req.get('user-agent') || '').slice(0, 300);
+    const key = fingerprint(`${ip}:${userAgent}`);
+    const now = new Date();
+    const cutoff = new Date(now.getTime() - 5 * 60 * 1000);
+    await SecurityEvent.create({ type: 'api_mutation', fingerprint: key, metadata: { ip, userAgent, method: req.method, path: path.slice(0, 200) } });
+    const count = await SecurityEvent.countDocuments({ type: 'api_mutation', fingerprint: key, occurredAt: { $gte: cutoff } });
+    if (count < 100) return;
+    const alertKey = fingerprint(`high-volume-mutations:${key}`);
+    await SecurityAlert.findOneAndUpdate(
+      { fingerprint: alertKey, status: { $ne: 'resolved' } },
+      {
+        $setOnInsert: {
+          type: 'high_volume_mutations',
+          severity: 'high',
+          title: 'Unusually high marketplace activity',
+          message: 'A high volume of account or marketplace changes came from the same device and network in a short period. Review the activity; shared networks and legitimate bulk work can also cause this signal.',
+          fingerprint: alertKey,
+          metadata: { ip, userAgent }
+        },
+        $set: { lastSeenAt: now },
+        $inc: { occurrenceCount: 1 }
+      },
+      { upsert: true, new: true }
+    );
+  } catch (error) {
+    console.error('Mutation activity monitoring failed', error.message);
+  }
+}
+
 async function recordAdminRouteProbe(req) {
   try {
     const ip = req.ip || req.socket?.remoteAddress || 'unknown';
@@ -69,4 +141,4 @@ async function recordAdminRouteProbe(req) {
   }
 }
 
-module.exports = { recordFailedLogin, recordAdminRouteProbe };
+module.exports = { recordFailedLogin, recordSuccessfulLogin, recordMutationActivity, recordAdminRouteProbe };
