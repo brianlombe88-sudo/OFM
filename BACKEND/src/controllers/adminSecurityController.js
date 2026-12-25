@@ -87,7 +87,7 @@ const listListings = async (req, res) => {
     const limit = Math.max(1, Math.min(50, Number(req.query.limit) || 30));
     const filter = {};
     if (req.query.q) {
-      const q = String(req.query.q).trim().slice(0, 100).replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\const moderateProduct = async (req, res) => {');
+      const q = String(req.query.q).trim().replace(/[^\\w\\s-]/g, '').slice(0, 100);
       filter.$or = [{ title: { $regex: q, $options: 'i' } }, { description: { $regex: q, $options: 'i' } }, { category: { $regex: q, $options: 'i' } }];
     }
     const [products, total] = await Promise.all([
