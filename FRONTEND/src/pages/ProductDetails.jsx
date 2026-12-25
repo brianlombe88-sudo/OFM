@@ -144,7 +144,7 @@ export default function ProductDetails() {
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <button type="button" className="btn-primary" disabled={!available || working} onClick={() => purchase('cart')}>{working ? 'Working…' : 'Add to cart'}</button>
               <button type="button" className="btn-secondary" disabled={!available || working} onClick={() => purchase('buy')}>Buy now</button>
-              <button type="button" className="btn-secondary sm:col-span-2" disabled={!available || working} onClick={() => navigate(token ? '/negotiations?product=' + id : '/login')}>Make an offer / pre-order</button>
+              <button type="button" className="btn-secondary sm:col-span-2" disabled={Boolean(product.isPaused) || working} onClick={() => navigate(token ? '/negotiations?product=' + id : '/login')}>Make an offer / pre-order</button>
             </div>
             {!token && <p className="mt-4 text-center text-sm text-gray-600"><Link to="/login" className="font-bold text-green-800">Sign in</Link> or <Link to="/register" className="font-bold text-green-800">create an account</Link> to order.</p>}
           </div>
