@@ -396,3 +396,15 @@ export async function bulkUpdateProducts(productIds, action, value, token) {
   const res = await fetch(`${API_URL}/api/products/bulk`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) })
   return res.json()
 }
+
+export async function getNotifications(token) {
+  const res = await fetch(`${API_URL}/api/notifications`, { headers: { Authorization: `Bearer ${token}` } })
+  return res.json()
+}
+
+export async function markNotificationRead(id, token) {
+  const res = await fetch(`${API_URL}/api/notifications/${id}/read`, {
+    method: 'PATCH', headers: { Authorization: `Bearer ${token}` }
+  })
+  return res.json()
+}
