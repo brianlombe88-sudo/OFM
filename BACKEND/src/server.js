@@ -4,6 +4,7 @@ const cors = require('cors');
 require('dotenv').config();
 
 const app = express();
+app.set('trust proxy', 1);
 
 if (!process.env.JWT_SECRET) {
   console.error('❌ JWT_SECRET is not configured');
@@ -50,6 +51,10 @@ async function connectDatabase() {
 app.use(cors());
 // Product photos are compressed in the browser and stored with the product.
 app.use(express.json({ limit: '8mb' }));
+
+// Monitor high-volume mutations across authenticated and public marketplace APIs.
+const { recordMutationActivity } = require('./services/securityMonitor');
+app.use('/api', (req, res, next) => { recordMutationActivity(req); next(); });
 
 // Public community counts (active accounts only)
 app.get('/api/community/stats', async (req, res) => {
