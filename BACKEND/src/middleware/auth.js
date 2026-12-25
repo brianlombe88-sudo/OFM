@@ -1,6 +1,7 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const { getJwtSecret } = require('../services/jwtSecret');
+const { recordAdminRouteProbe } = require('../services/securityMonitor');
 
 const auth = async (req, res, next) => {
   try {
@@ -39,6 +40,7 @@ const facilityAgent = (req, res, next) => {
 
 const admin = (req, res, next) => {
   if (req.user?.role !== 'admin') {
+    recordAdminRouteProbe(req);
     return res.status(403).json({ message: 'Admin access required' });
   }
   next();
