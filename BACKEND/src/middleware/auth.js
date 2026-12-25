@@ -32,6 +32,11 @@ const authorize = (allowedRoles = []) => (req, res, next) => {
   next();
 };
 
+const facilityAgent = (req, res, next) => {
+  if (!req.user?.isFacilityAgent) return res.status(403).json({ message: 'Assigned facility agent access required' });
+  next();
+};
+
 const admin = (req, res, next) => {
   if (req.user?.role !== 'admin') {
     return res.status(403).json({ message: 'Admin access required' });
@@ -39,4 +44,4 @@ const admin = (req, res, next) => {
   next();
 };
 
-module.exports = { auth, authorize, admin };
+module.exports = { auth, authorize, admin, facilityAgent };
