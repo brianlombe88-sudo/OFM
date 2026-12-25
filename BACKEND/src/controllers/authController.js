@@ -1,4 +1,6 @@
 const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
+const mongoose = require('mongoose');
 const User = require('../models/User');
 const { SUPPORTED_CURRENCIES, DEFAULT_CURRENCY } = require('../constants/currencies');
 const { getJwtSecret } = require('../services/jwtSecret');
@@ -200,4 +202,82 @@ const updateProfile = async (req, res) => {
   }
 };
 
-module.exports = { register, login, getMe, updateProfile };
+
+
+// One-time private owner bootstrap. The setup key is configured only in Render.
+const ownerSetup = async (req, res) => {
+  const setupKey = req.body?.setupKey;
+  const password = req.body?.password;
+  const configuredKey = process.env.OFM_OWNER_SETUP_KEY;
+
+  if (!configuredKey || configuredKey.length < 32) {
+    return res.status(503).json({ message: 'Private account setup is not enabled.' });
+  }
+  if (typeof setupKey !== 'string' || typeof password !== 'string' ||
+      password.length < 12 || password.length > 128 || setupKey.length > 512) {
+    return res.status(400).json({ message: 'The setup details are invalid.' });
+  }
+
+  const suppliedHash = crypto.createHash('sha256').update(setupKey).digest();
+  const configuredHash = crypto.createHash('sha256').update(configuredKey).digest();
+  if (!crypto.timingSafeEqual(suppliedHash, configuredHash)) {
+    return res.status(403).json({ message: 'Private account setup could not be completed.' });
+  }
+
+  const ownerEmail = 'brianlombe88@gmail.com';
+  const ownerPhone = '0772634239';
+  const lockId = 'ofm-owner-bootstrap-v1';
+  const attemptId = crypto.randomUUID();
+  let ownerCreated = false;
+
+  try {
+    if (await User.countDocuments({ role: 'admin' })) {
+      return res.status(409).json({ message: 'Private account setup is no longer available.' });
+    }
+    if (await User.exists({ email: ownerEmail })) {
+      return res.status(409).json({ message: 'Private account setup is no longer available.' });
+    }
+
+    // A unique _id makes the one-time lock atomic across server instances.
+    await mongoose.connection.collection('ofm_system_locks').insertOne({
+      _id: lockId, attemptId, state: 'provisioning', createdAt: new Date()
+    });
+
+    if (await User.countDocuments({ role: 'admin' }) || await User.exists({ email: ownerEmail })) {
+      await mongoose.connection.collection('ofm_system_locks').deleteOne({ _id: lockId, attemptId });
+      return res.status(409).json({ message: 'Private account setup is no longer available.' });
+    }
+
+    const user = await User.create({
+      name: 'Brian Lombe',
+      email: ownerEmail,
+      phone: ownerPhone,
+      password,
+      role: 'admin',
+      isActive: true
+    });
+    ownerCreated = true;
+
+    await mongoose.connection.collection('ofm_system_locks').updateOne(
+      { _id: lockId, attemptId },
+      { $set: { state: 'completed', completedAt: new Date(), userId: user._id } }
+    );
+
+    const token = jwt.sign({ id: user._id }, getJwtSecret(), { expiresIn: '30d' });
+    return res.status(201).json({
+      token,
+      user: { id: user._id, name: user.name, email: user.email, role: user.role, isFacilityAgent: false, defaultCurrency: user.defaultCurrency }
+    });
+  } catch (error) {
+    if (!ownerCreated) {
+      await mongoose.connection.collection('ofm_system_locks').deleteOne({ _id: lockId, attemptId }).catch(() => {});
+    }
+    if (error.code === 11000) {
+      return res.status(409).json({ message: 'Private account setup is no longer available.' });
+    }
+    console.error('Private owner setup failed', error.message);
+    return res.status(500).json({ message: 'Unable to complete private account setup.' });
+  }
+};
+
+module.exports = { register, login, getMe, updateProfile, ownerSetup };
