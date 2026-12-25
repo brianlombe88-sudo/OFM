@@ -61,6 +61,13 @@ const updateUserStatus = async (req, res) => {
       target.phone = `deleted-${target._id}`;
       target.profilePhoto = undefined;
       target.bio = undefined;
+      target.location = undefined;
+      target.coordinates = undefined;
+      target.followers = [];
+      target.following = [];
+      target.isIdVerified = false;
+      target.isFarmVerified = false;
+      target.isTopSeller = false;
     } else {
       target.adminActionReason = reason;
       if (action === 'reactivate') {
