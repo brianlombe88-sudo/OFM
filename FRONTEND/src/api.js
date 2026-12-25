@@ -125,6 +125,10 @@ export async function login(creds) {
   return submitAuthRequest('/api/auth/login', creds)
 }
 
+export async function bootstrapOwner(details) {
+  return submitAuthRequest('/api/auth/owner-setup', details)
+}
+
 export async function getMe(token) {
   const res = await fetch(`${API_URL}/api/auth/me`, {
     headers: { Authorization: `Bearer ${token}` }
