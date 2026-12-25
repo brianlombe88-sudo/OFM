@@ -22,7 +22,7 @@ const listUsers = async (req, res) => {
     if (req.query.status === 'active') filter.isActive = true;
     if (req.query.status === 'inactive') filter.isActive = false;
     if (req.query.q) {
-      const q = String(req.query.q).trim().slice(0, 100).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const q = String(req.query.q).trim().replace(/[^\\w\\s-]/g, '').slice(0, 100);
       filter.$or = [{ name: { $regex: q, $options: 'i' } }, { email: { $regex: q, $options: 'i' } }, { phone: { $regex: q, $options: 'i' } }];
     }
     const [users, total] = await Promise.all([
