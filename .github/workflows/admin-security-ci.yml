@@ -1,0 +1,32 @@
+name: OFM Admin Security Centre CI
+
+on:
+  pull_request:
+    branches:
+      - redesign/ofm-premium-mobile-2026-12
+  push:
+    branches:
+      - feature/ofm-admin-security-centre-2026-12
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install backend dependencies
+        working-directory: BACKEND
+        run: npm install
+      - name: Run backend tests
+        working-directory: BACKEND
+        run: npm test
+      - name: Install frontend dependencies
+        working-directory: FRONTEND
+        run: npm install
+      - name: Build frontend
+        working-directory: FRONTEND
+        run: npm run build
