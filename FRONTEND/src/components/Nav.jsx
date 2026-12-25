@@ -37,7 +37,7 @@ export default function Nav() {
   }, [token, location.pathname, user?.role])
 
   useEffect(() => {
-    if (!token || !['farmer', 'marketeer', 'admin'].includes(user?.role)) { setOrderAlerts(0); return }
+    if (!token || !['buyer', 'farmer', 'marketeer', 'admin'].includes(user?.role)) { setOrderAlerts(0); return }
     let active = true
     getNotifications(token).then(data => {
       if (!active) return
