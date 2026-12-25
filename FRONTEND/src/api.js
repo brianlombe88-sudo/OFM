@@ -522,3 +522,8 @@ export async function getAdminPromotions(token) {
 export async function featureAdminListing(token, payload) {
   return adminSecurityRequest('/promotions/featured', token, { method: 'POST', body: JSON.stringify(payload) });
 }
+
+export async function getSecurityListings(token, params = {}) {
+  const query = new URLSearchParams(params);
+  return adminSecurityRequest(`/listings?${query}`, token);
+}
