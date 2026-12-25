@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { getOrder } from '../api'
+import { getOrder, openOrderDispute } from '../api'
 import { formatCurrency } from '../utils/currency'
 
 export default function OrderDetailView() {
@@ -10,6 +10,10 @@ export default function OrderDetailView() {
   const [order, setOrder] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
+  const [disputeReason, setDisputeReason] = useState('damaged_goods')
+  const [disputeDescription, setDisputeDescription] = useState('')
+  const [disputeBusy, setDisputeBusy] = useState(false)
+  const [disputeMessage, setDisputeMessage] = useState('')
 
   useEffect(() => {
     if (!token) {
@@ -32,6 +36,20 @@ export default function OrderDetailView() {
   if (error || !order) return <div className="page-shell"><div role="alert" className="catalog-state">{error || 'Order not found.'}<p><Link to="/orders" className="btn-secondary">Back to orders</Link></p></div></div>
 
   const currency = order.currency || order.product?.currency
+
+  async function submitDispute(event) {
+    event.preventDefault()
+    setDisputeBusy(true)
+    setDisputeMessage('')
+    try {
+      const result = await openOrderDispute(order._id, disputeReason, disputeDescription, token)
+      if (!result.dispute) throw new Error(result.message || 'Dispute could not be submitted.')
+      setOrder(current => ({ ...current, dispute: result.dispute }))
+      setDisputeMessage('Your issue has been submitted for review.')
+      setDisputeDescription('')
+    } catch (error) { setDisputeMessage(error.message || 'Dispute could not be submitted.') }
+    finally { setDisputeBusy(false) }
+  }
 
   return (
     <div className="page-shell">
@@ -62,8 +80,18 @@ export default function OrderDetailView() {
             <Amount label="Total" value={order.totalAmount} currency={currency} strong />
           </div>
           <p className="mt-5 text-xs leading-5 text-gray-500">This order is displayed in its original listing currency. No exchange conversion is applied.</p>
+          <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm"><p className="font-semibold text-amber-900">Payment: {(order.paymentStatus || 'unpaid').replace('_', ' ')}</p><p className="mt-1 text-amber-800">{order.paymentStatus === 'paid' ? 'Payment has been confirmed.' : 'Payment has not been collected or verified by OFM. Pay the seller using the agreed cash method.'}</p><p className="mt-1 text-xs text-amber-800">Method: {(order.paymentMethod || 'cash_on_pickup').replaceAll('_', ' ')}</p></div>
         </section>
       </div>
+      <section className="dashboard-panel mt-5">
+        <p className="section-kicker">Order protection</p><h2>Report an issue</h2>
+        {order.dispute ? <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm">A dispute has been submitted. Status: <strong>{order.dispute.status.replace('_', ' ')}</strong></p> : order.status === 'cancelled' ? <p className="mt-2 text-sm text-gray-500">Cancelled orders cannot be disputed.</p> : <form onSubmit={submitDispute} className="mt-3 grid gap-3 sm:max-w-xl">
+          <label className="grid gap-1 text-sm font-semibold">Reason<select className="form-control" value={disputeReason} onChange={event => setDisputeReason(event.target.value)}><option value="missing_items">Missing items</option><option value="damaged_goods">Damaged goods</option><option value="incorrect_quantity">Incorrect quantity or weight</option><option value="not_received">Order not received</option><option value="other">Other issue</option></select></label>
+          <label className="grid gap-1 text-sm font-semibold">Details<textarea className="form-control" rows="3" maxLength="1500" value={disputeDescription} onChange={event => setDisputeDescription(event.target.value)} placeholder="Explain what went wrong (optional)"/></label>
+          <button type="submit" disabled={disputeBusy} className="btn-primary w-fit">{disputeBusy ? 'Submitting…' : 'Submit issue'}</button>
+          {disputeMessage && <p role="status" className="text-sm">{disputeMessage}</p>}
+        </form>}
+      </section>
     </div>
   )
 }
