@@ -467,3 +467,14 @@ export async function getMarketPrices(filters = {}) {
 export async function getOffers(token) { const res = await fetch(API_URL + '/api/offers', { headers: { Authorization: 'Bearer ' + token } }); return res.json() }
 export async function createOfferRequest(payload, token) { const res = await fetch(API_URL + '/api/offers', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(payload) }); return res.json() }
 export async function respondToOffer(id, payload, token) { const res = await fetch(API_URL + '/api/offers/' + id + '/respond', { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(payload) }); return res.json() }
+
+
+// Storage & collection network
+export async function getStorageFacilities() { return fetchReadJson(`${API_URL}/api/storage/facilities`) }
+export async function getManagedStorageFacilities(token) { return fetch(`${API_URL}/api/storage/facilities/manage`, { headers: { Authorization: `Bearer ${token}` } }).then(res => res.json()) }
+export async function getMyStorageFacilities(token) { return fetch(`${API_URL}/api/storage/facilities/mine`, { headers: { Authorization: `Bearer ${token}` } }).then(res => res.json()) }
+export async function createStorageFacility(payload, token) { return fetch(`${API_URL}/api/storage/facilities`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) }).then(res => res.json()) }
+export async function updateStorageFacility(id, status, token) { return fetch(`${API_URL}/api/storage/facilities/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ status }) }).then(res => res.json()) }
+export async function getStorageRequests(token) { return fetch(`${API_URL}/api/storage/requests`, { headers: { Authorization: `Bearer ${token}` } }).then(res => res.json()) }
+export async function createStorageRequest(payload, token) { return fetch(`${API_URL}/api/storage/requests`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) }).then(res => res.json()) }
+export async function updateStorageRequest(id, action, note, token) { return fetch(`${API_URL}/api/storage/requests/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ action, note }) }).then(res => res.json()) }
