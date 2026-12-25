@@ -186,7 +186,7 @@ export default function Cart() {
                     type="radio"
                     value="pickup"
                     checked={deliveryMethod === 'pickup'}
-                    onChange={(e) => setDeliveryMethod(e.target.value)}
+                    onChange={(e) => { setDeliveryMethod(e.target.value); setPaymentMethod(e.target.value === 'delivery' ? 'cash_on_delivery' : 'cash_on_pickup') }}
                     className="w-4 h-4"
                   />
                   <span>Pickup at Market</span>
