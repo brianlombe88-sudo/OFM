@@ -1,0 +1,172 @@
+const mongoose = require('mongoose');
+const User = require('../models/User');
+const Product = require('../models/Product');
+const Promotion = require('../models/Promotion');
+const SecurityAlert = require('../models/SecurityAlert');
+const AdminAuditLog = require('../models/AdminAuditLog');
+
+const OWNER_EMAIL = 'brianlombe88@gmail.com';
+const validId = id => mongoose.Types.ObjectId.isValid(id);
+const cleanReason = reason => typeof reason === 'string' ? reason.trim().slice(0, 1000) : '';
+
+async function audit(req, action, targetType, targetId, reason, metadata = {}) {
+  await AdminAuditLog.create({ actor: req.user._id, action, targetType, targetId, reason, metadata });
+}
+
+const listUsers = async (req, res) => {
+  try {
+    const page = Math.max(1, Math.min(10000, Number(req.query.page) || 1));
+    const limit = Math.max(1, Math.min(50, Number(req.query.limit) || 20));
+    const filter = {};
+    if (['buyer', 'farmer', 'marketeer', 'transporter', 'admin'].includes(req.query.role)) filter.role = req.query.role;
+    if (req.query.status === 'active') filter.isActive = true;
+    if (req.query.status === 'inactive') filter.isActive = false;
+    if (req.query.q) {
+      const q = String(req.query.q).trim().slice(0, 100).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      filter.$or = [{ name: { $regex: q, $options: 'i' } }, { email: { $regex: q, $options: 'i' } }, { phone: { $regex: q, $options: 'i' } }];
+    }
+    const [users, total] = await Promise.all([
+      User.find(filter).select('-password').sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(),
+      User.countDocuments(filter)
+    ]);
+    res.json({ users: users.map(({ password, ...user }) => user), total, page, pages: Math.ceil(total / limit) });
+  } catch (error) {
+    console.error('Admin user search failed', error.message);
+    res.status(500).json({ message: 'Unable to load user accounts.' });
+  }
+};
+
+const updateUserStatus = async (req, res) => {
+  try {
+    const { userId, action } = req.body || {};
+    const reason = cleanReason(req.body?.reason);
+    if (!validId(userId) || !['suspend', 'reactivate', 'deactivate'].includes(action) || reason.length < 8) {
+      return res.status(400).json({ message: 'Choose a valid action and provide a reason of at least 8 characters.' });
+    }
+    const target = await User.findById(userId);
+    if (!target) return res.status(404).json({ message: 'Account not found.' });
+    if (target.email.toLowerCase() === OWNER_EMAIL || target.role === 'admin') {
+      return res.status(403).json({ message: 'Administrator accounts are protected from this action.' });
+    }
+    target.isActive = action === 'reactivate';
+    if (action === 'deactivate') {
+      target.isActive = false;
+      target.adminDeactivatedAt = new Date();
+      target.adminDeactivatedBy = req.user._id;
+      target.adminActionReason = reason;
+    } else {
+      target.adminActionReason = reason;
+      if (action === 'reactivate') {
+        target.adminDeactivatedAt = undefined;
+        target.adminDeactivatedBy = undefined;
+      } else {
+        target.adminDeactivatedAt = new Date();
+        target.adminDeactivatedBy = req.user._id;
+      }
+    }
+    await target.save();
+    await audit(req, action === 'reactivate' ? 'user_reactivated' : 'user_suspended', 'user', target._id, reason, { role: target.role });
+    res.json({ message: action === 'reactivate' ? 'Account reactivated.' : 'Account access suspended.', user: { _id: target._id, name: target.name, email: target.email, role: target.role, isActive: target.isActive } });
+  } catch (error) {
+    console.error('Admin account action failed', error.message);
+    res.status(500).json({ message: 'Unable to update the account.' });
+  }
+};
+
+const moderateProduct = async (req, res) => {
+  try {
+    const { productId, action } = req.body || {};
+    const reason = cleanReason(req.body?.reason);
+    if (!validId(productId) || !['hide', 'restore'].includes(action) || reason.length < 8) {
+      return res.status(400).json({ message: 'Choose a valid moderation action and provide a reason of at least 8 characters.' });
+    }
+    const product = await Product.findById(productId);
+    if (!product) return res.status(404).json({ message: 'Listing not found.' });
+    product.isPaused = action === 'hide';
+    product.adminModeration = { action, reason, actor: req.user._id, at: new Date() };
+    await product.save();
+    await audit(req, action === 'hide' ? 'listing_hidden' : 'listing_restored', 'product', product._id, reason);
+    res.json({ message: action === 'hide' ? 'Listing hidden from the marketplace.' : 'Listing restored.', productId: product._id, isPaused: product.isPaused });
+  } catch (error) {
+    console.error('Admin listing moderation failed', error.message);
+    res.status(500).json({ message: 'Unable to moderate this listing.' });
+  }
+};
+
+const createFeaturedPromotion = async (req, res) => {
+  try {
+    const { productId, startsAt, endsAt } = req.body || {};
+    const reason = cleanReason(req.body?.reason);
+    const start = new Date(startsAt);
+    const end = new Date(endsAt);
+    if (!validId(productId) || !Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) ||
+        start <= new Date() || end <= start || end - start > 30 * 24 * 60 * 60 * 1000 || reason.length < 8) {
+      return res.status(400).json({ message: 'Provide a future start/end date (maximum 30 days) and a reason of at least 8 characters.' });
+    }
+    const product = await Product.findById(productId);
+    if (!product || product.isPaused || product.isSoldOut) return res.status(404).json({ message: 'An active listing is required.' });
+    const promotion = await Promotion.create({ product: product._id, seller: product.seller, type: 'featured', status: 'scheduled', startsAt: start, endsAt: end, createdBy: req.user._id, approvedBy: req.user._id, auditReason: reason });
+    await audit(req, 'listing_featured', 'promotion', promotion._id, reason, { productId: String(product._id), startsAt: start, endsAt: end });
+    res.status(201).json({ promotion, message: 'Featured placement scheduled.' });
+  } catch (error) {
+    console.error('Admin promotion creation failed', error.message);
+    res.status(500).json({ message: 'Unable to schedule this promotion.' });
+  }
+};
+
+const listPromotions = async (req, res) => {
+  try {
+    const promotions = await Promotion.find().populate('product', 'title price currency images').populate('seller', 'name email').sort({ createdAt: -1 }).limit(100);
+    res.json({ promotions });
+  } catch (error) {
+    res.status(500).json({ message: 'Unable to load promotions.' });
+  }
+};
+
+const listSecurityAlerts = async (req, res) => {
+  try {
+    const status = ['open', 'acknowledged', 'resolved'].includes(req.query.status) ? req.query.status : 'open';
+    const alerts = await SecurityAlert.find({ status }).populate('user', 'name email role').sort({ severity: -1, lastSeenAt: -1 }).limit(100);
+    const unreadCount = await SecurityAlert.countDocuments({ status: 'open' });
+    res.json({ alerts, unreadCount });
+  } catch (error) {
+    res.status(500).json({ message: 'Unable to load security alerts.' });
+  }
+};
+
+const updateSecurityAlert = async (req, res) => {
+  try {
+    const { alertId, action } = req.body || {};
+    const reason = cleanReason(req.body?.reason);
+    if (!validId(alertId) || !['acknowledge', 'resolve'].includes(action) || reason.length < 4) {
+      return res.status(400).json({ message: 'Choose a valid alert action and provide a reason.' });
+    }
+    const alert = await SecurityAlert.findById(alertId);
+    if (!alert) return res.status(404).json({ message: 'Alert not found.' });
+    if (action === 'acknowledge') {
+      alert.status = 'acknowledged';
+      alert.acknowledgedAt = new Date();
+      alert.acknowledgedBy = req.user._id;
+    } else {
+      alert.status = 'resolved';
+      alert.resolvedAt = new Date();
+      alert.resolvedBy = req.user._id;
+    }
+    await alert.save();
+    await audit(req, `security_alert_${action}d`, 'security_alert', alert._id, reason, { severity: alert.severity, type: alert.type });
+    res.json({ alert });
+  } catch (error) {
+    res.status(500).json({ message: 'Unable to update this alert.' });
+  }
+};
+
+const listAuditLogs = async (req, res) => {
+  try {
+    const logs = await AdminAuditLog.find().populate('actor', 'name email role').sort({ createdAt: -1 }).limit(100).lean();
+    res.json({ logs });
+  } catch (error) {
+    res.status(500).json({ message: 'Unable to load the audit history.' });
+  }
+};
+
+module.exports = { listUsers, updateUserStatus, moderateProduct, createFeaturedPromotion, listPromotions, listSecurityAlerts, updateSecurityAlert, listAuditLogs };
