@@ -30,6 +30,7 @@ const ProductSchema = new mongoose.Schema({
     at: Date
   },
   isFeatured: { type: Boolean, default: false },
+  isAdminHidden: { type: Boolean, default: false },
   featuredUntil: Date
 }, { timestamps: true });
 
