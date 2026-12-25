@@ -24,6 +24,7 @@ export default function AdminControlCentre() {
   const [promotions, setPromotions] = useState([]);
   const [products, setProducts] = useState([]);
   const [search, setSearch] = useState('');
+  const [query, setQuery] = useState('');
   const [status, setStatus] = useState('all');
   const [alertStatus, setAlertStatus] = useState('open');
   const [busy, setBusy] = useState(false);
@@ -36,7 +37,7 @@ export default function AdminControlCentre() {
     setBusy(true); setError(''); setNotice('');
     try {
       if (tab === 'users') {
-        const data = await getSecurityUsers(authToken, { q: search, status, limit: 50 });
+        const data = await getSecurityUsers(authToken, { q: query, status, limit: 50 });
         setUsers(data.users || []);
       } else if (tab === 'alerts') {
         const data = await getSecurityAlerts(authToken, alertStatus);
@@ -53,7 +54,7 @@ export default function AdminControlCentre() {
       }
     } catch (err) { setError(err.message || 'Could not load this section.'); }
     finally { setBusy(false); }
-  }, [navigate, tab, search, status, alertStatus]);
+  }, [navigate, tab, query, status, alertStatus]);
 
   useEffect(() => {
     if (currentUser()?.role !== 'admin') { navigate('/login'); return; }
@@ -68,6 +69,8 @@ export default function AdminControlCentre() {
   };
 
   const accountAction = (user, action) => {
+    const confirmed = action !== 'delete' || window.confirm('This will disable the account and anonymise its contact details while retaining transaction records. Continue?');
+    if (!confirmed) return;
     const reason = window.prompt('Enter the reason for this account action (at least 8 characters):');
     if (!reason || reason.trim().length < 8) return;
     run(() => updateSecurityUser(token(), { userId: user._id, action, reason }));
@@ -120,13 +123,13 @@ export default function AdminControlCentre() {
 
       {tab === 'users' && <section className="acc-panel">
         <div className="acc-panel-head"><div><span className="acc-eyebrow">ACCOUNT GOVERNANCE</span><h2>User accounts</h2><p>Search members, review account status and enforce marketplace rules.</p></div></div>
-        <form className="acc-filters" onSubmit={e => { e.preventDefault(); load(); }}>
+        <form className="acc-filters" onSubmit={e => { e.preventDefault(); setQuery(search); }}>
           <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, email or phone" aria-label="Search accounts" />
           <select value={status} onChange={e => setStatus(e.target.value)} aria-label="Filter account status"><option value="all">All accounts</option><option value="active">Active</option><option value="inactive">Suspended</option></select>
           <button type="submit">Search accounts</button>
         </form>
         <div className="acc-table-wrap"><table><thead><tr><th>Member</th><th>Role</th><th>Status</th><th>Joined</th><th>Actions</th></tr></thead><tbody>
-          {users.map(user => <tr key={user._id}><td><strong>{user.name}</strong><small>{user.email}</small><small>{user.phone}</small></td><td>{user.role}</td><td><span className={'acc-status ' + (user.isActive ? 'active' : 'inactive')}>{user.isActive ? 'Active' : 'Suspended'}</span></td><td>{dateTime(user.createdAt)}</td><td>{user.role === 'admin' || user.email?.toLowerCase() === 'brianlombe88@gmail.com' ? <span className="acc-protected">Protected</span> : user.isActive ? <button className="acc-danger" onClick={() => accountAction(user, 'suspend')} disabled={busy}>Suspend</button> : <button onClick={() => accountAction(user, 'reactivate')} disabled={busy}>Reactivate</button>}</td></tr>)}
+          {users.map(user => <tr key={user._id}><td><strong>{user.name}</strong><small>{user.email}</small><small>{user.phone}</small></td><td>{user.role}</td><td><span className={'acc-status ' + (user.isActive ? 'active' : 'inactive')}>{user.isActive ? 'Active' : 'Suspended'}</span></td><td>{dateTime(user.createdAt)}</td><td>{user.role === 'admin' || user.email?.toLowerCase() === 'brianlombe88@gmail.com' ? <span className="acc-protected">Protected</span> : user.isActive ? <><button className="acc-danger" onClick={() => accountAction(user, 'suspend')} disabled={busy}>Suspend</button><button className="acc-danger" onClick={() => accountAction(user, 'delete')} disabled={busy}>Delete</button></> : user.isAdminDeleted ? <span className="acc-protected">Anonymised</span> : <button onClick={() => accountAction(user, 'reactivate')} disabled={busy}>Reactivate</button>}</td></tr>)}
           {!users.length && <tr><td colSpan="5" className="acc-empty">No matching accounts found.</td></tr>}
         </tbody></table></div>
         <p className="acc-note">Account enforcement blocks access without destroying order and transaction history. Administrator accounts are protected.</p>
@@ -136,10 +139,10 @@ export default function AdminControlCentre() {
         <div className="acc-panel-head"><div><span className="acc-eyebrow">MARKETPLACE INTEGRITY</span><h2>Listing moderation</h2><p>Hide unrelated, misleading or prohibited listings. Every decision requires a reason.</p></div></div>
         <div className="acc-list">
           {products.map(product => <article className="acc-listing" key={product._id}>
-            <div><strong>{product.title}</strong><small>{product.seller?.name || 'Seller'} · {product.category || 'Uncategorised'}</small><small>{product.currency || 'NGN'} {count(product.price)} · {product.isPaused ? 'Hidden / paused' : 'Visible'}</small></div>
+            <div><strong>{product.title}</strong><small>{product.seller?.name || 'Seller'} · {product.category || 'Uncategorised'}</small><small>{product.currency || 'NGN'} {count(product.price)} · {product.isAdminHidden ? 'Hidden by admin' : product.isPaused ? 'Seller paused' : 'Visible'}</small></div>
             <div className="acc-actions">
-              <button onClick={() => feature(product)} disabled={busy || product.isPaused || product.isSoldOut}>Feature</button>
-              {product.isPaused ? <button onClick={() => listingAction(product, 'restore')} disabled={busy}>Restore</button> : <button className="acc-danger" onClick={() => listingAction(product, 'hide')} disabled={busy}>Hide listing</button>}
+              <button onClick={() => feature(product)} disabled={busy || product.isPaused || product.isAdminHidden || product.isSoldOut}>Feature</button>
+              {product.isAdminHidden ? <button onClick={() => listingAction(product, 'restore')} disabled={busy}>Restore</button> : <button className="acc-danger" onClick={() => listingAction(product, 'hide')} disabled={busy}>Hide listing</button>}
             </div>
           </article>)}
           {!products.length && <div className="acc-empty">No listings available to review.</div>}
