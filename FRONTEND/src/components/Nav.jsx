@@ -50,6 +50,7 @@ export default function Nav() {
   const links = [
     { to: '/', label: 'Home', icon: 'home', end: true },
     { to: '/market', label: 'Market', icon: 'store' },
+    { to: '/market-prices', label: 'Price Watch', icon: 'chart-no-axes-combined' },
     { to: '/orders', label: 'Orders', icon: 'package', auth: true, show: ['buyer', 'farmer', 'marketeer', 'admin'].includes(user?.role) },
     { to: '/cart', label: 'Cart', icon: 'cart', auth: true, show: user?.role === 'buyer' },
     { to: '/add-product', label: 'Sell', icon: 'plus-circle', auth: true, show: canSell },
