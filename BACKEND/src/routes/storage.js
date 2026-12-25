@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { auth, admin, facilityAgent } = require('../middleware/auth');
+const { auth, admin, authorize, facilityAgent } = require('../middleware/auth');
 const {
   listFacilities, listManagedFacilities, listMyFacilities, createFacility,
   updateFacility, listRequests, createRequest, updateRequest
