@@ -4,7 +4,7 @@ const mongoose = require('mongoose');
 const User = require('../models/User');
 const { SUPPORTED_CURRENCIES, DEFAULT_CURRENCY } = require('../constants/currencies');
 const { getJwtSecret } = require('../services/jwtSecret');
-const { recordFailedLogin } = require('../services/securityMonitor');
+const { recordFailedLogin, recordSuccessfulLogin } = require('../services/securityMonitor');
 
 const validRoles = ['buyer', 'farmer', 'marketeer', 'transporter'];
 const profileFields = new Set(['name', 'phone', 'location', 'bio', 'profilePhoto', 'defaultCurrency']);
@@ -125,6 +125,7 @@ const login = async (req, res) => {
     }
     
     if (!user.isActive) return res.status(401).json({ message: 'Account deactivated' });
+    await recordSuccessfulLogin(req, user);
     
     const token = jwt.sign(
       { id: user._id }, 
