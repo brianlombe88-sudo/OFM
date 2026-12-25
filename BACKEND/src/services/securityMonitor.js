@@ -85,7 +85,7 @@ async function recordMutationActivity(req) {
   try {
     if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) return;
     const path = String(req.originalUrl || '').split('?')[0];
-    if (/^\\/api\\/(auth\\/(login|register|owner-setup)|analytics\\/event|notifications\\/[^/]+\\/read)$/.test(path)) return;
+    if (path === '/api/auth/login' || path === '/api/auth/register' || path === '/api/auth/owner-setup' || path === '/api/analytics/event' || (path.startsWith('/api/notifications/') && path.endsWith('/read'))) return;
     const ip = req.ip || req.socket?.remoteAddress || 'unknown';
     const userAgent = String(req.get('user-agent') || '').slice(0, 300);
     const key = fingerprint(`${ip}:${userAgent}`);
