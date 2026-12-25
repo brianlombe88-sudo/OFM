@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   getSecurityUsers, updateSecurityUser, moderateSecurityListing,
   getSecurityAlerts, updateSecurityAlert, getAdminAuditLogs,
-  getAdminPromotions, featureAdminListing, getAdminProducts
+  getAdminPromotions, featureAdminListing, getSecurityListings
 } from '../api';
 import './AdminControlCentre.css';
 
@@ -43,7 +43,7 @@ export default function AdminControlCentre() {
         const data = await getSecurityAlerts(authToken, alertStatus);
         setAlerts(data.alerts || []);
       } else if (tab === 'content') {
-        const data = await getAdminProducts(authToken, 1);
+        const data = await getSecurityListings(authToken, { limit: 50 });
         setProducts(data.products || []);
       } else if (tab === 'promotions') {
         const data = await getAdminPromotions(authToken);
