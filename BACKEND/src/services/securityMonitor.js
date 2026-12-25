@@ -26,8 +26,7 @@ async function recordFailedLogin(req, email) {
     });
     if (existing) {
       await SecurityAlert.updateOne({ _id: existing._id }, {
-        $set: { lastSeenAt: new Date(), occurrenceCount: attempts },
-        $setOnInsert: {}
+        $set: { lastSeenAt: new Date(), occurrenceCount: attempts }
       });
       return;
     }
