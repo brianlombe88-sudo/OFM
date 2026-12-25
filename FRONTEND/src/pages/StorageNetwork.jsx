@@ -25,7 +25,7 @@ export default function StorageNetwork() {
   const user = currentUser()
   const role = user?.role || ''
   const isAdmin = role === 'admin'
-  const isAgent = role === 'facility_agent'
+  const isAgent = Boolean(user?.isFacilityAgent) || role === 'facility_agent'
   const isBuyer = role === 'buyer'
   const [facilities, setFacilities] = useState([])
   const [orders, setOrders] = useState([])
