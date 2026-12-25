@@ -57,7 +57,8 @@ export default function Nav() {
     { to: '/orders', label: 'Orders', icon: 'package', auth: true, show: ['buyer', 'farmer', 'marketeer', 'admin'].includes(user?.role) },
     { to: '/cart', label: 'Cart', icon: 'cart', auth: true, show: user?.role === 'buyer' },
     { to: '/add-product', label: 'Sell', icon: 'plus-circle', auth: true, show: canSell },
-    { to: dashboardPath, label: 'Dashboard', icon: 'layout-dashboard', auth: true, show: Boolean(user), end: true }
+    { to: dashboardPath, label: 'Dashboard', icon: 'layout-dashboard', auth: true, show: Boolean(user), end: true },
+    { to: '/admin-control', label: 'Security Centre', icon: 'shield-check', auth: true, show: user?.role === 'admin' }
   ].filter(item => (!item.auth || token) && (item.show === undefined || item.show))
 
   function closeMenu() { setMenuOpen(false) }
