@@ -110,12 +110,12 @@ async function updateFacility(req, res) {
 async function listRequests(req, res) {
   try {
     let filter = {};
-    if (req.user.role === 'buyer') filter = { buyer: req.user._id };
-    else if (['farmer', 'marketeer'].includes(req.user.role)) filter = { seller: req.user._id };
-    else if (req.user.isFacilityAgent) {
+    if (req.user.isFacilityAgent) {
       const facilities = await StorageFacility.find({ agents: req.user._id }).select('_id');
       filter = { $or: [{ facility: { $in: facilities.map(item => item._id) } }, { buyer: req.user._id }, { seller: req.user._id }] };
-    } else if (req.user.role !== 'admin') {
+    } else if (req.user.role === 'buyer') filter = { buyer: req.user._id };
+    else if (['farmer', 'marketeer'].includes(req.user.role)) filter = { seller: req.user._id };
+    else if (req.user.role !== 'admin') {
       return res.status(403).json({ message: 'Storage requests are not available for this account.' });
     }
     const requests = await StorageRequest.find(filter)
