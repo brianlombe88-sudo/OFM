@@ -10,6 +10,7 @@ export default function MarketPrices() {
   const [currency, setCurrency] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [retryCount, setRetryCount] = useState(0)
 
   useEffect(() => {
     let active = true
@@ -21,10 +22,10 @@ export default function MarketPrices() {
         if (!result || !Array.isArray(result.prices)) throw new Error(result?.message || 'Price data is unavailable.')
         setData(result)
       })
-      .catch(err => { if (active) setError(err.message || 'Unable to load price data.') })
+      .catch(err => { if (active) setError('market-prices-unavailable') })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [province, category, currency])
+  }, [province, category, currency, retryCount])
 
   const lastUpdated = useMemo(() => data.updatedAt ? new Date(data.updatedAt).toLocaleString() : 'Not available', [data.updatedAt])
 
@@ -77,7 +78,7 @@ export default function MarketPrices() {
       </div>
 
       {loading && <div className="surface-card p-8 text-center text-gray-600">Loading current OFM listing prices…</div>}
-      {!loading && error && <div className="surface-card p-6 text-center"><p className="font-semibold text-red-700">{error}</p><button className="btn-secondary mt-3" onClick={() => { setProvince(value => value); setCategory(value => value); setCurrency(value => value) }}>Retry</button></div>}
+      {!loading && error && <div className="surface-card p-6 text-center"><h2 className="font-bold text-lg">Prices are temporarily unavailable</h2><p className="text-sm text-gray-600 mt-2">We couldn’t load market prices right now. Please check your connection and try again.</p><button className="btn-secondary mt-3" onClick={() => setRetryCount(value => value + 1)}>Try again</button></div>}
       {!loading && !error && data.prices.length === 0 && <div className="surface-card p-8 text-center"><h2 className="font-bold text-lg">No matching price data yet</h2><p className="text-sm text-gray-600 mt-1">Try another filter or check back when sellers add listings in this category.</p></div>}
 
       {!loading && !error && data.prices.length > 0 && (
