@@ -80,6 +80,7 @@ const register = async (req, res) => {
         name: user.name,
         email: user.email,
         role: user.role,
+        isFacilityAgent: Boolean(user.isFacilityAgent),
         defaultCurrency: user.defaultCurrency
       }
     });
