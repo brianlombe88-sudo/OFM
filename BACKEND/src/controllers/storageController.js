@@ -5,6 +5,7 @@ const Order = require('../models/Order');
 const StorageFacility = require('../models/StorageFacility');
 const StorageRequest = require('../models/StorageRequest');
 const Notification = require('../models/Notification');
+const { canRequestStorage } = require('../services/storageState');
 
 const OPEN_STATUSES = ['requested', 'approved', 'received', 'stored'];
 
@@ -141,11 +142,8 @@ async function createRequest(req, res) {
     const order = await Order.findById(orderId);
     if (!order) return res.status(404).json({ message: 'Order not found.' });
     if (!order.buyer.equals(req.user._id)) return res.status(403).json({ message: 'Only the buyer who placed this order can request storage.' });
-    if (!['processing', 'ready'].includes(order.status)) {
-      return res.status(400).json({ message: 'Storage can be requested once the seller has accepted and started preparing the order.' });
-    }
-    if (order.deliveryMethod !== 'pickup') {
-      return res.status(400).json({ message: 'Temporary market storage is currently available for pickup orders only.' });
+    if (!canRequestStorage(order)) {
+      return res.status(400).json({ message: 'Storage is available for pickup orders once the seller has accepted and started preparing them.' });
     }
     const existing = await StorageRequest.findOne({ order: order._id, status: { $in: OPEN_STATUSES } });
     if (existing) return res.status(409).json({ message: 'This order already has an active storage request.', request: existing });
