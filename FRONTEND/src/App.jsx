@@ -16,6 +16,7 @@ import BuyerDashboard from './pages/BuyerDashboard'
 import TransporterDashboard from './pages/TransporterDashboard'
 import AdminDashboard from './pages/AdminDashboard'
 import Login from './pages/Login'
+import OwnerSetup from './pages/OwnerSetup'
 import Register from './pages/Register'
 import Nav from './components/Nav'
 
@@ -41,6 +42,7 @@ export default function App() {
           <Route path="/transporter-dashboard" element={<TransporterDashboard />} />
           <Route path="/admin-dashboard" element={<AdminDashboard />} />
           <Route path="/login" element={<Login />} />
+          <Route path="/owner-setup" element={<OwnerSetup />} />
           <Route path="/register" element={<Register />} />
         </Routes>
       </main>
