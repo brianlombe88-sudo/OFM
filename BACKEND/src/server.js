@@ -87,6 +87,7 @@ app.use('/api/notifications', require('./routes/notifications'));
 app.use('/api/delivery', require('./routes/delivery'));
 app.use('/api/review', require('./routes/review'));
 app.use('/api/admin', require('./routes/admin'));
+app.use('/api/admin/security', require('./routes/adminSecurity'));
 app.use('/api/users', require('./routes/users'));
 app.use('/api/analytics', require('./routes/analytics'));
 
