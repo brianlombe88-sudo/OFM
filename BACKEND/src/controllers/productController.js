@@ -127,7 +127,7 @@ const getProduct = async (req, res) => {
     }
     const product = await Product.findById(req.params.id)
       .populate('seller', 'name role defaultCurrency rating completedTransactions location.province location.district location.town');
-    if (!product) return res.status(404).json({ message: 'Product not found' });
+    if (!product || product.isAdminHidden) return res.status(404).json({ message: 'Product not found' });
     res.json({ product });
   } catch (error) {
     console.error('Get product failed', error);
