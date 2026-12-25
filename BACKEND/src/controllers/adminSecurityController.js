@@ -40,7 +40,7 @@ const updateUserStatus = async (req, res) => {
   try {
     const { userId, action } = req.body || {};
     const reason = cleanReason(req.body?.reason);
-    if (!validId(userId) || !['suspend', 'reactivate', 'deactivate'].includes(action) || reason.length < 8) {
+    if (!validId(userId) || !['suspend', 'reactivate', 'delete'].includes(action) || reason.length < 8) {
       return res.status(400).json({ message: 'Choose a valid action and provide a reason of at least 8 characters.' });
     }
     const target = await User.findById(userId);
@@ -49,11 +49,18 @@ const updateUserStatus = async (req, res) => {
       return res.status(403).json({ message: 'Administrator accounts are protected from this action.' });
     }
     target.isActive = action === 'reactivate';
-    if (action === 'deactivate') {
+    if (action === 'delete') {
       target.isActive = false;
+      target.isAdminDeleted = true;
+      target.adminDeletedAt = new Date();
       target.adminDeactivatedAt = new Date();
       target.adminDeactivatedBy = req.user._id;
       target.adminActionReason = reason;
+      target.name = 'Deleted OFM member';
+      target.email = `deleted+${target._id}@deleted.ofm.invalid`;
+      target.phone = `deleted-${target._id}`;
+      target.profilePhoto = undefined;
+      target.bio = undefined;
     } else {
       target.adminActionReason = reason;
       if (action === 'reactivate') {
@@ -82,11 +89,11 @@ const moderateProduct = async (req, res) => {
     }
     const product = await Product.findById(productId);
     if (!product) return res.status(404).json({ message: 'Listing not found.' });
-    product.isPaused = action === 'hide';
+    product.isAdminHidden = action === 'hide';
     product.adminModeration = { action, reason, actor: req.user._id, at: new Date() };
     await product.save();
     await audit(req, action === 'hide' ? 'listing_hidden' : 'listing_restored', 'product', product._id, reason);
-    res.json({ message: action === 'hide' ? 'Listing hidden from the marketplace.' : 'Listing restored.', productId: product._id, isPaused: product.isPaused });
+    res.json({ message: action === 'hide' ? 'Listing hidden from the marketplace.' : 'Listing restored.', productId: product._id, isAdminHidden: product.isAdminHidden });
   } catch (error) {
     console.error('Admin listing moderation failed', error.message);
     res.status(500).json({ message: 'Unable to moderate this listing.' });
@@ -105,7 +112,7 @@ const createFeaturedPromotion = async (req, res) => {
       return res.status(400).json({ message: 'Feature a listing now, set an end date within 30 days, and provide a reason of at least 8 characters.' });
     }
     const product = await Product.findById(productId);
-    if (!product || product.isPaused || product.isSoldOut) return res.status(404).json({ message: 'An active listing is required.' });
+    if (!product || product.isPaused || product.isAdminHidden || product.isSoldOut) return res.status(404).json({ message: 'An active listing is required.' });
     const promotion = await Promotion.create({ product: product._id, seller: product.seller, type: 'featured', status: 'active', startsAt: start, endsAt: end, createdBy: req.user._id, approvedBy: req.user._id, auditReason: reason });
     product.isFeatured = true;
     product.featuredUntil = end;
