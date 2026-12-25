@@ -168,8 +168,8 @@ const deleteProduct = async (req, res) => {
     }
     const product = await Product.findById(req.params.id);
     if (!product) return res.status(404).json({ message: 'Product not found' });
-    if (!product.seller.equals(req.user._id) && req.user.role !== 'admin') {
-      return res.status(403).json({ message: 'Not authorized' });
+    if (!product.seller.equals(req.user._id)) {
+      return res.status(403).json({ message: req.user.role === 'admin' ? 'Use the admin moderation centre to hide listings while preserving marketplace records.' : 'Not authorized' });
     }
     await Product.findByIdAndDelete(req.params.id);
     res.json({ message: 'Product deleted' });
