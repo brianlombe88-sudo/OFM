@@ -9,7 +9,8 @@ async function notify(user, title, message) {
 async function listOffers(req, res) {
   try {
     const filter = req.user.role === 'buyer' ? { buyer: req.user._id }
-      : ['farmer', 'marketeer'].includes(req.user.role) ? { seller: req.user._id } : {};
+      : ['farmer', 'marketeer'].includes(req.user.role) ? { seller: req.user._id }
+        : req.user.role === 'admin' ? {} : { buyer: req.user._id };
     const offers = await Offer.find(filter).populate('buyer', 'name role').populate('seller', 'name role')
       .populate('product', 'title images price currency unit').sort({ updatedAt: -1 }).limit(100);
     res.json({ offers });
@@ -25,10 +26,11 @@ async function createOffer(req, res) {
     if (!mongoose.Types.ObjectId.isValid(productId)) return res.status(400).json({ message: 'Choose a valid produce listing.' });
     if (!['offer', 'preorder'].includes(kind)) return res.status(400).json({ message: 'Choose an offer or pre-order.' });
     const product = await Product.findById(productId);
-    if (!product || product.isPaused || product.isSoldOut || product.quantity < Number(quantity) || product.seller.equals(req.user._id))
-      return res.status(400).json({ message: 'This listing is unavailable or does not have enough stock.' });
+    if (!product || product.isPaused || product.seller.equals(req.user._id) ||
+        (kind === 'offer' && (product.isSoldOut || product.quantity < Number(quantity))))
+      return res.status(400).json({ message: 'This listing is unavailable or does not have enough stock for a price offer.' });
     const qty = Number(quantity), price = Number(offeredPrice);
-    if (!Number.isFinite(qty) || qty <= 0 || qty > product.quantity || !Number.isFinite(price) || price <= 0 || String(message).length > 500)
+    if (!Number.isFinite(qty) || qty <= 0 || (kind === 'offer' && qty > product.quantity) || !Number.isFinite(price) || price <= 0 || String(message).length > 500)
       return res.status(400).json({ message: 'Enter a valid quantity, price and message.' });
     if (kind === 'preorder' && (!expectedDate || Number.isNaN(Date.parse(expectedDate)) || new Date(expectedDate) <= new Date()))
       return res.status(400).json({ message: 'Choose an expected availability date in the future.' });
