@@ -461,3 +461,9 @@ export async function getMarketPrices(filters = {}) {
     }
   }
 }
+
+
+// Buyer offers and pre-order requests
+export async function getOffers(token) { const res = await fetch(API_URL + '/api/offers', { headers: { Authorization: 'Bearer ' + token } }); return res.json() }
+export async function createOfferRequest(payload, token) { const res = await fetch(API_URL + '/api/offers', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(payload) }); return res.json() }
+export async function respondToOffer(id, payload, token) { const res = await fetch(API_URL + '/api/offers/' + id + '/respond', { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(payload) }); return res.json() }
