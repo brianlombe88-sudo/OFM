@@ -55,7 +55,14 @@ export default function StorageNetwork() {
       } else if (isAgent) {
         const facilityResult = await getMyStorageFacilities(token)
         if (facilityResult.message) throw new Error(facilityResult.message)
-        setFacilities(facilityResult.facilities || [])
+        let assigned = facilityResult.facilities || []
+        if (isBuyer) {
+          const [publicResult, orderResult] = await Promise.all([getStorageFacilities(), getOrders('buyer', token)])
+          const byId = new Map([...assigned, ...(publicResult.facilities || [])].map(item => [item._id, item]))
+          assigned = Array.from(byId.values())
+          setOrders((orderResult.orders || []).filter(order => eligible.includes(order.status) && order.deliveryMethod === 'pickup'))
+        }
+        setFacilities(assigned)
       } else {
         const facilityResult = await getStorageFacilities()
         setFacilities(facilityResult.facilities || [])
