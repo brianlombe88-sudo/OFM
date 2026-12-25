@@ -9,7 +9,7 @@ const UserSchema = new mongoose.Schema({
   password: { type: String, required: true },
   role: { 
     type: String, 
-    enum: ['buyer', 'farmer', 'marketeer', 'transporter', 'admin'],
+    enum: ['buyer', 'farmer', 'marketeer', 'transporter', 'facility_agent', 'admin'],
     default: 'buyer' 
   },
   defaultCurrency: { type: String, enum: SUPPORTED_CURRENCIES, default: DEFAULT_CURRENCY },
