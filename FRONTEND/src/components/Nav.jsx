@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom'
 import Icon from './Icon'
-import { getCart, getNotifications } from '../api'
+import { getCart, getNotifications, getSecurityAlerts } from '../api'
 
 function getUser() {
   try { return JSON.parse(localStorage.getItem('fm_user') || 'null') }
@@ -23,6 +23,7 @@ export default function Nav() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [cartCount, setCartCount] = useState(0)
   const [orderAlerts, setOrderAlerts] = useState(0)
+  const [securityAlertCount, setSecurityAlertCount] = useState(0)
   const token = localStorage.getItem('fm_token')
   const user = token ? getUser() : null
   const canSell = ['farmer', 'marketeer', 'admin'].includes(user?.role)
@@ -46,6 +47,17 @@ export default function Nav() {
     }).catch(() => { if (active) setOrderAlerts(0) })
     return () => { active = false }
   }, [token, location.pathname, user?.role])
+
+  useEffect(() => {
+    if (!token || user?.role !== 'admin') { setSecurityAlertCount(0); return }
+    let active = true
+    const refreshSecurityAlerts = () => getSecurityAlerts(token, 'open')
+      .then(data => { if (active) setSecurityAlertCount(data.unreadCount || 0) })
+      .catch(() => { if (active) setSecurityAlertCount(0) })
+    refreshSecurityAlerts()
+    const interval = setInterval(refreshSecurityAlerts, 60000)
+    return () => { active = false; clearInterval(interval) }
+  }, [token, user?.role, location.pathname])
 
   // Each control has one destination. Dashboard is role-aware; Sell opens the listing form.
   const links = [
@@ -78,7 +90,7 @@ export default function Nav() {
         <div className="nav-links ofm-nav-group">
           {links.map(item => (
             <NavLink key={item.to} to={item.to} end={item.end} title={item.label} aria-label={item.label} className={({ isActive }) => 'nav-icon-link' + (isActive ? ' active' : '')}>
-              <span className="nav-icon-with-badge"><Icon name={item.icon} size={24} />{item.label === 'Cart' && cartCount > 0 && <span className="nav-count-badge" aria-label={`${cartCount} items in cart`}>{cartCount > 99 ? '99+' : cartCount}</span>}{item.label === 'Orders' && orderAlerts > 0 && <span className="nav-count-badge" aria-label={`${orderAlerts} orders need attention`}>{orderAlerts > 99 ? '99+' : orderAlerts}</span>}</span><span className="nav-icon-label">{item.label}</span>
+              <span className="nav-icon-with-badge"><Icon name={item.icon} size={24} />{item.label === 'Cart' && cartCount > 0 && <span className="nav-count-badge" aria-label={`${cartCount} items in cart`}>{cartCount > 99 ? '99+' : cartCount}</span>}{item.label === 'Orders' && orderAlerts > 0 && <span className="nav-count-badge" aria-label={`${orderAlerts} orders need attention`}>{orderAlerts > 99 ? '99+' : orderAlerts}</span>}{item.label === 'Security Centre' && securityAlertCount > 0 && <span className="nav-count-badge" aria-label={`${securityAlertCount} open security alerts`}>{securityAlertCount > 99 ? '99+' : securityAlertCount}</span>}</span><span className="nav-icon-label">{item.label}</span>
             </NavLink>
           ))}
         </div>
