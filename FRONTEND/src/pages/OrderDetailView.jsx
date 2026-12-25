@@ -3,6 +3,11 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { getOrder, openOrderDispute } from '../api'
 import { formatCurrency } from '../utils/currency'
 
+function currentRole() {
+  try { return JSON.parse(localStorage.getItem('fm_user') || 'null')?.role || '' }
+  catch { return '' }
+}
+
 export default function OrderDetailView() {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -83,7 +88,7 @@ export default function OrderDetailView() {
           <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm"><p className="font-semibold text-amber-900">Payment: {(order.paymentStatus || 'unpaid').replace('_', ' ')}</p><p className="mt-1 text-amber-800">{order.paymentStatus === 'paid' ? 'Payment has been confirmed.' : 'Payment has not been collected or verified by OFM. Pay the seller using the agreed cash method.'}</p><p className="mt-1 text-xs text-amber-800">Method: {(order.paymentMethod || 'cash_on_pickup').replaceAll('_', ' ')}</p></div>
         </section>
       </div>
-      {JSON.parse(localStorage.getItem('fm_user') || 'null')?.role === 'buyer' && ['processing', 'ready'].includes(order.status) && order.deliveryMethod === 'pickup' && <section className="dashboard-panel mt-5"><p className="section-kicker">Flexible collection</p><h2>Need more time to collect?</h2><p className="mt-2 text-sm text-gray-600">Request temporary storage at an activated participating market facility. Storage is subject to facility approval and available capacity.</p><Link to={'/storage?order=' + order._id} className="btn-primary mt-3 inline-flex">Request temporary storage</Link></section>}
+      {currentRole() === 'buyer' && ['processing', 'ready'].includes(order.status) && order.deliveryMethod === 'pickup' && <section className="dashboard-panel mt-5"><p className="section-kicker">Flexible collection</p><h2>Need more time to collect?</h2><p className="mt-2 text-sm text-gray-600">Request temporary storage at an activated participating market facility. Storage is subject to facility approval and available capacity.</p><Link to={'/storage?order=' + order._id} className="btn-primary mt-3 inline-flex">Request temporary storage</Link></section>}
       <section className="dashboard-panel mt-5">
         <p className="section-kicker">Order protection</p><h2>Report an issue</h2>
         {order.dispute ? <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm">A dispute has been submitted. Status: <strong>{order.dispute.status.replace('_', ' ')}</strong></p> : order.status === 'cancelled' ? <p className="mt-2 text-sm text-gray-500">Cancelled orders cannot be disputed.</p> : <form onSubmit={submitDispute} className="mt-3 grid gap-3 sm:max-w-xl">
