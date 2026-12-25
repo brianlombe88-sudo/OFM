@@ -5,6 +5,7 @@ import SellerProfile from './pages/SellerProfile'
 import Marketplace from './pages/Marketplace'
 import MarketPrices from './pages/MarketPrices'
 import Negotiations from './pages/Negotiations'
+import StorageNetwork from './pages/StorageNetwork'
 import ProductDetails from './pages/ProductDetails'
 import AddProduct from './pages/AddProduct'
 import Cart from './pages/Cart'
@@ -28,6 +29,7 @@ export default function App() {
           <Route path="/market" element={<Marketplace />} />
           <Route path="/market-prices" element={<MarketPrices />} />
           <Route path="/negotiations" element={<Negotiations />} />
+          <Route path="/storage" element={<StorageNetwork />} />
           <Route path="/product/:id" element={<ProductDetails />} />
           <Route path="/seller/:id" element={<SellerProfile />} />
           <Route path="/add-product" element={<AddProduct />} />
