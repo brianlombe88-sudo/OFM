@@ -8,6 +8,7 @@ export default function Home() {
   const [stats,setStats]=useState(null)
   const [statsError,setStatsError]=useState(false)
   const communityTrack=useRef(null)
+  const feedTabsTrack=useRef(null)
   const navigate=useNavigate()
   useEffect(()=>{
     let active=true
@@ -20,6 +21,28 @@ export default function Home() {
     ['buyers','user','Registered buyers','/community/buyers'],
     ['transporters','truck','Transport partners','/community/transporters']
   ]
+  useEffect(()=>{
+    const track=feedTabsTrack.current
+    if(!track)return
+    const cards=Array.from(track.querySelectorAll('button'))
+    let frame=0
+    const update=()=>{
+      cancelAnimationFrame(frame)
+      frame=requestAnimationFrame(()=>{
+        const bounds=track.getBoundingClientRect(),centre=bounds.left+bounds.width/2
+        let nearest=null,distance=Infinity
+        cards.forEach(card=>{
+          const rect=card.getBoundingClientRect(),d=Math.abs(centre-(rect.left+rect.width/2))
+          const normalized=Math.min(d/(bounds.width*.7),1)
+          card.style.setProperty('--tab-focus-scale',(1-normalized*.09).toFixed(3))
+          if(d<distance){distance=d;nearest=card}
+        })
+        cards.forEach(card=>card.classList.toggle('is-feed-tab-focus',card===nearest))
+      })
+    }
+    track.addEventListener('scroll',update,{passive:true});window.addEventListener('resize',update);update()
+    return()=>{cancelAnimationFrame(frame);track.removeEventListener('scroll',update);window.removeEventListener('resize',update)}
+  },[])
   useEffect(()=>{
     const track=communityTrack.current
     if(!track)return
@@ -56,7 +79,7 @@ export default function Home() {
       </div>
       {statsError&&<p className="community-stats-note">Community figures are temporarily unavailable.</p>}
     </div>
-    <div className="ofm-feed-tabs"><button className="active" onClick={()=>navigate('/market')}><Icon name="store"/> Marketplace</button><button onClick={()=>navigate('/register?role=farmer')}><Icon name="plus-circle"/> List goods</button><button onClick={()=>navigate('/community/farmers')}><Icon name="users"/> Community</button></div>
+    <div className="ofm-feed-tabs" ref={feedTabsTrack}><button className="active" onClick={()=>navigate('/market')}><Icon name="store"/> Marketplace</button><button onClick={()=>navigate('/register?role=farmer')}><Icon name="plus-circle"/> List goods</button><button onClick={()=>navigate('/community/farmers')}><Icon name="users"/> Community</button></div>
     <ProductCatalog compact/>
   </main>
 }
