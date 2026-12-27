@@ -418,7 +418,10 @@ export async function getPublicProfile(userId) { return fetchReadJson(`${API_URL
 export async function getCommunityDirectory(role, page = 1, search = '') {
   const params = new URLSearchParams({ page: String(page), limit: '30' });
   if (search.trim()) params.set('q', search.trim());
-  const data = await fetchReadJson(`${API_URL}/api/users/directory/${encodeURIComponent(role)}?${params}`);\n  if (data.statusCode === 404) throw new Error('This directory will become available when the OFM backend update is released.');\n  if (data.message && !Array.isArray(data.users)) throw new Error(data.message);\n  return data;
+  const data = await fetchReadJson(`${API_URL}/api/users/directory/${encodeURIComponent(role)}?${params}`);
+  if (data.statusCode === 404) throw new Error('This directory will become available when the OFM backend update is released.');
+  if (data.message && !Array.isArray(data.users)) throw new Error(data.message);
+  return data;
 }
 export async function followUser(userId, token) {
   const res = await fetch(`${API_URL}/api/users/${userId}/follow`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } })
