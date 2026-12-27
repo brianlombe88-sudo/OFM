@@ -47,7 +47,7 @@ export default function SellerProfile() {
     <section className="seller-profile-hero">
       <div className="seller-profile-avatar">{profile.profilePhoto ? <img src={profile.profilePhoto} alt={profile.name} /> : <span>{profile.name?.slice(0,1)?.toUpperCase() || 'F'}</span>}</div>
       <div className="seller-profile-copy">
-        <p className="section-kicker">{profile.role === 'farmer' ? 'Farmer profile' : 'Seller profile'}</p>
+        <p className="section-kicker">{profile.role === 'farmer' ? 'Farmer profile' : profile.role === 'buyer' ? 'Buyer profile' : profile.role === 'transporter' ? 'Transporter profile' : 'Seller profile'}</p>
         <h1>{profile.name}</h1>
         <p>{[profile.location?.town, profile.location?.district, profile.location?.province].filter(Boolean).join(', ') || 'Location not listed'}</p>
         <div className="seller-verification-badges">
@@ -57,11 +57,9 @@ export default function SellerProfile() {
         </div>
         {profile.bio && <p className="seller-profile-bio">{profile.bio}</p>}
       </div>
-      {profile.role !== 'buyer' && <button type="button" className="btn-primary" onClick={toggleFollow} disabled={busy}>{busy ? 'Saving…' : following ? 'Following' : 'Follow farmer'}</button>}
+      {['farmer','marketeer'].includes(profile.role) && <button type="button" className="btn-primary" onClick={toggleFollow} disabled={busy}>{busy ? 'Saving…' : following ? 'Following' : 'Follow farmer'}</button>}
     </section>
     <div className="seller-profile-stats"><div><strong>{profile.followerCount || 0}</strong><span>Followers</span></div><div><strong>{profile.totalLikes || 0}</strong><span>Product likes</span></div><div><strong>{Number(profile.rating || 0).toFixed(1)} ★</strong><span>Rating</span></div><div><strong>{profile.completedTransactions || 0}</strong><span>Completed orders</span></div></div>
-    <section className="seller-profile-listings"><div className="catalog-heading-row"><div><p className="section-kicker">From this seller</p><h2 className="catalog-title">Available listings</h2></div></div>
-      {products.length ? <div className="product-grid">{products.map(product => <ProductCard key={product._id} product={{ ...product, seller: { ...profile, _id: id } }} />)}</div> : <p>This seller has no available listings yet.</p>}
-    </section>
+    {['farmer','marketeer'].includes(profile.role) ? <section className="seller-profile-listings"><div className="catalog-heading-row"><div><p className="section-kicker">From this seller</p><h2 className="catalog-title">Available listings</h2></div></div>{products.length ? <div className="product-grid">{products.map(product => <ProductCard key={product._id} product={{ ...product, seller: { ...profile, _id: id } }} />)}</div> : <p>This seller has no available listings yet.</p>}</section> : <section className="seller-profile-listings"><p className="section-kicker">OFM community member</p><p>This public profile shows only information the member has chosen to share.</p></section>}
   </div>;
 }

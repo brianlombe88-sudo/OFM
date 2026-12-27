@@ -23,7 +23,7 @@ export default function ProductCard({ product }) {
         </div>
       </Link>
       <div className="product-card-body">
-        <div className="product-card-category">{product.category || 'Farm produce'}</div>
+        <div className="product-card-category">{product.category || 'Farm produce'}{product.isFeatured && product.featuredUntil && new Date(product.featuredUntil) > new Date() ? ' · FEATURED' : ''}</div>
         <Link to={`/product/${product._id}`}><h3 className="product-card-title" title={product.title}>{product.title}</h3></Link>
         <div className="product-card-meta">
           <span>{location || 'Location not listed'}</span>
