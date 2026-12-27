@@ -37,7 +37,7 @@ const UserSchema = new mongoose.Schema({
   isAdminDeleted: { type: Boolean, default: false },
   adminDeletedAt: Date,
   coordinates: { latitude: Number, longitude: Number },
-  lastSeenAt: { type: Date, default: null, index: true },\n  lastSeenAt: { type: Date, default: null, index: true }
+  lastSeenAt: { type: Date, default: null, index: true }
 }, { timestamps: true });
 
 UserSchema.pre('save', async function(next) {
