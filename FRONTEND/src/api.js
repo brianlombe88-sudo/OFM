@@ -414,7 +414,7 @@ export async function getSellerAnalytics(token) {
 export async function getAdminIntelligence(token) {
   return fetchReadJson(`${API_URL}/api/analytics/admin`, { headers: { Authorization: `Bearer ${token}` } })
 }
-export async function getPublicProfile(userId) { return fetchReadJson(`${API_URL}/api/users/${userId}`) }
+export async function getPublicProfile(userId) { return fetchReadJson(`${API_URL}/api/users/${userId}`) }\nexport async function getCommunityDirectory(role, page = 1, search = '') {\n  const params = new URLSearchParams({ page: String(page), limit: '30' });\n  if (search.trim()) params.set('q', search.trim());\n  return fetchReadJson(`${API_URL}/api/users/directory/${encodeURIComponent(role)}?${params}`);\n}
 export async function followUser(userId, token) {
   const res = await fetch(`${API_URL}/api/users/${userId}/follow`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } })
   return parseApiResponse(res)
