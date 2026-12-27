@@ -5,6 +5,7 @@ import Icon from '../components/Icon'
 
 const DIRECTORY = {
   farmers: { title: 'Farmers', intro: 'Meet the people growing and supplying produce on OFM.', singular: 'farmer' },
+  marketeers: { title: 'Marketeers / sellers', intro: 'Meet businesses and marketeers supplying produce through OFM.', singular: 'marketeer' },
   buyers: { title: 'Buyers', intro: 'Discover active buyers in the OFM community.', singular: 'buyer' },
   transporters: { title: 'Transporters', intro: 'Find delivery partners registered with OFM.', singular: 'transporter' }
 }
@@ -37,7 +38,7 @@ export default function CommunityDirectory() {
       <p className="section-kicker">OFM community</p>
       <h1 className="display-heading">{config.title} directory</h1>
       <p>{config.intro}</p>
-      <strong>{total.toLocaleString()} registered {config.title.toLowerCase()}</strong>
+      <strong>{loading?'Loading registered members…':error?'Member count temporarily unavailable':`${total.toLocaleString()} registered ${config.title.toLowerCase()}`}</strong>
     </header>
     <label className="directory-search"><Icon name="search"/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder={`Search ${config.title.toLowerCase()} by name or location`} aria-label={`Search ${config.title.toLowerCase()}`}/></label>
     {loading?<p className="directory-state">Loading community members…</p>:error?<div className="directory-state" role="alert"><strong>We couldn’t load this directory.</strong><p>{error}</p><button className="btn-secondary" onClick={()=>setReload(value=>value+1)}>Try again</button></div>:data.length?<div className="directory-grid">{data.map(person=><Link className="directory-card" to={`/seller/${person._id}`} key={person._id}>
