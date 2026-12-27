@@ -348,11 +348,15 @@ export async function getUserReviews(userId) {
   return fetchReadJson(`${API_URL}/api/review/user/${userId}`)
 }
 
-export async function getAvailableDeliveryJobs(filters = {}) {
+export async function getAvailableDeliveryJobs(filters = {}, token) {
   const params = new URLSearchParams()
   if (filters.page) params.set('page', filters.page)
   if (filters.limit) params.set('limit', filters.limit)
-  return fetch(`${API_URL}/api/delivery?${params}`).then(res => parseApiResponse(res))
+  if (filters.province) params.set('province', filters.province)
+  if (filters.district) params.set('district', filters.district)
+  return fetch(`${API_URL}/api/delivery?${params}`, {
+    headers: { Authorization: `Bearer ${token}` }
+  }).then(res => parseApiResponse(res))
 }
 
 export async function getMyDeliveries(token) {
@@ -369,11 +373,11 @@ export async function acceptDelivery(deliveryRequestId, token) {
   }).then(res => parseApiResponse(res))
 }
 
-export async function updateDeliveryStatus(deliveryRequestId, status, token) {
+export async function updateDeliveryStatus(deliveryRequestId, status, token, proof = {}) {
   return fetch(`${API_URL}/api/delivery/status`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ deliveryRequestId, status })
+    body: JSON.stringify({ deliveryRequestId, status, receivedBy: proof.receivedBy, note: proof.note })
   }).then(res => parseApiResponse(res))
 }
 
