@@ -416,7 +416,7 @@ export async function getAdminIntelligence(token) {
 }
 export async function getPublicProfile(userId) { return fetchReadJson(`${API_URL}/api/users/${userId}`) }
 export async function getCommunityDirectory(role, page = 1, search = '') {
-  const apiRole = ({ farmers: 'farmer', buyers: 'buyer', transporters: 'transporter' })[role] || role;
+  const apiRole = ({ farmers: 'farmer', marketeers: 'marketeer', buyers: 'buyer', transporters: 'transporter' })[role] || role;
   const params = new URLSearchParams({ page: String(page), limit: '30' });
   if (search.trim()) params.set('q', search.trim());
   const data = await fetchReadJson(`${API_URL}/api/users/directory/${encodeURIComponent(apiRole)}?${params}`);
