@@ -30,58 +30,77 @@ export default function Nav() {
   const canSell = ['farmer', 'marketeer', 'admin'].includes(user?.role)
   const dashboardPath = user ? dashboardFor(user.role) : '/login'
 
-  // Smooth ping-pong icon rail: travel to the final item, pause, then reverse.
+  // Always-on ping-pong icon rail: move to the final icon, pause, reverse to the first, repeat.
   useEffect(() => {
     const rail = iconRailRef.current
     if (!rail) return
     const track = rail.querySelector('.ofm-nav-track')
-    if (!track) return
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const firstSet = track?.querySelector('.ofm-nav-set')
+    if (!track || !firstSet) return
+
     let frame = 0
     let previous = 0
-    let paused = false
+    let pausedByUser = false
     let direction = 1
     let pauseUntil = 0
-    const speed = 0.022
-    const endpointPause = 850
+    const speed = 0.035
+    const endpointPause = 900
+
+    const getEnd = () => Math.max(0, firstSet.offsetLeft + firstSet.offsetWidth - rail.clientWidth)
 
     const update = (time) => {
-      const half = track.scrollWidth / 2
-      const end = Math.max(0, half - rail.clientWidth)
-      if (previous && !paused && !reduceMotion.matches && end > 0 && time >= pauseUntil) {
-        const step = Math.min(time - previous, 40) * speed * direction
-        const next = rail.scrollLeft + step
-        if (direction > 0 && next >= end) {
-          rail.scrollLeft = end
-          direction = -1
-          pauseUntil = time + endpointPause
-        } else if (direction < 0 && next <= 0) {
-          rail.scrollLeft = 0
-          direction = 1
-          pauseUntil = time + endpointPause
-        } else {
-          rail.scrollLeft = Math.max(0, Math.min(end, next))
+      const end = getEnd()
+      if (!pausedByUser && !document.hidden && end > 2 && time >= pauseUntil) {
+        if (previous) {
+          const elapsed = Math.min(time - previous, 40)
+          const next = rail.scrollLeft + elapsed * speed * direction
+          if (direction > 0 && next >= end) {
+            rail.scrollLeft = end
+            direction = -1
+            pauseUntil = time + endpointPause
+          } else if (direction < 0 && next <= 0) {
+            rail.scrollLeft = 0
+            direction = 1
+            pauseUntil = time + endpointPause
+          } else {
+            rail.scrollLeft = Math.max(0, Math.min(end, next))
+          }
         }
       }
       previous = time
+
       const centre = rail.getBoundingClientRect().left + rail.clientWidth / 2
-      let nearest = null, distance = Infinity
-      track.querySelectorAll('.ofm-nav-set:first-child .nav-icon-link').forEach(link => {
+      let nearest = null
+      let distance = Infinity
+      firstSet.querySelectorAll('.nav-icon-link').forEach(link => {
         const rect = link.getBoundingClientRect()
-        const d = Math.abs(centre - (rect.left + rect.width / 2))
-        if (d < distance) { distance = d; nearest = link }
+        const currentDistance = Math.abs(centre - (rect.left + rect.width / 2))
+        if (currentDistance < distance) {
+          distance = currentDistance
+          nearest = link
+        }
       })
       track.querySelectorAll('.nav-icon-link').forEach(link => {
         link.classList.toggle('is-nav-focus', link === nearest)
       })
       frame = requestAnimationFrame(update)
     }
-    const pause = () => { paused = true }
-    const resume = () => { paused = false; previous = 0 }
+
+    const pause = () => { pausedByUser = true }
+    const resume = () => { pausedByUser = false; previous = 0 }
+    const resetForResize = () => {
+      rail.scrollLeft = 0
+      direction = 1
+      pauseUntil = 0
+      previous = 0
+    }
+
+    rail.scrollLeft = 0
     rail.addEventListener('mouseenter', pause)
     rail.addEventListener('mouseleave', resume)
     rail.addEventListener('focusin', pause)
     rail.addEventListener('focusout', resume)
+    window.addEventListener('resize', resetForResize)
     frame = requestAnimationFrame(update)
     return () => {
       cancelAnimationFrame(frame)
@@ -89,6 +108,7 @@ export default function Nav() {
       rail.removeEventListener('mouseleave', resume)
       rail.removeEventListener('focusin', pause)
       rail.removeEventListener('focusout', resume)
+      window.removeEventListener('resize', resetForResize)
     }
   }, [location.pathname])
 
