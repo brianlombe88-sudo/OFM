@@ -276,6 +276,12 @@ export async function updateOrderStatus(id, status, token) {
   return res.json();
 }
 
+export async function confirmDelivery(orderId, token) {
+  return fetch(`${API_URL}/api/orders/${orderId}/confirm-delivery`, {
+    method: 'POST', headers: { Authorization: `Bearer ${token}` }
+  }).then(res => res.json())
+}
+
 export async function confirmPayment(orderId, paymentRef, token) {
   const res = await fetch(`${API_URL}/api/orders/payment/confirm`, {
     method: 'POST',
@@ -303,11 +309,15 @@ export async function getUserReviews(userId) {
   return fetchReadJson(`${API_URL}/api/review/user/${userId}`)
 }
 
-export async function getAvailableDeliveryJobs(filters = {}) {
+export async function getAvailableDeliveryJobs(filters = {}, token) {
   const params = new URLSearchParams()
   if (filters.page) params.set('page', filters.page)
   if (filters.limit) params.set('limit', filters.limit)
-  return fetch(`${API_URL}/api/delivery?${params}`).then(res => res.json())
+  if (filters.province) params.set('province', filters.province)
+  if (filters.district) params.set('district', filters.district)
+  return fetch(`${API_URL}/api/delivery?${params}`, {
+    headers: { Authorization: `Bearer ${token}` }
+  }).then(res => res.json())
 }
 
 export async function getMyDeliveries(token) {
@@ -324,11 +334,11 @@ export async function acceptDelivery(deliveryRequestId, token) {
   }).then(res => res.json())
 }
 
-export async function updateDeliveryStatus(deliveryRequestId, status, token) {
+export async function updateDeliveryStatus(deliveryRequestId, status, token, proof = {}) {
   return fetch(`${API_URL}/api/delivery/status`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ deliveryRequestId, status })
+    body: JSON.stringify({ deliveryRequestId, status, receivedBy: proof.receivedBy, note: proof.note })
   }).then(res => res.json())
 }
 
