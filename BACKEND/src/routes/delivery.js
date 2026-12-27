@@ -9,7 +9,7 @@ const {
 } = require('../controllers/deliveryController');
 const { auth, authorize } = require('../middleware/auth');
 
-router.get('/', getAvailableJobs);
+router.get('/', auth, authorize(['transporter']), getAvailableJobs);
 router.get('/my', auth, authorize(['transporter']), getMyDeliveries);
 router.post('/accept', auth, authorize(['transporter']), acceptJob);
 router.put('/status', auth, authorize(['transporter', 'admin']), updateDeliveryStatus);
