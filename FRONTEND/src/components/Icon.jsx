@@ -28,6 +28,12 @@ const paths = {
   star: <path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>,
   wallet: <><rect x="3" y="5" width="18" height="15" rx="2"/><path d="M3 8h18M16 14h5"/><circle cx="16" cy="14" r=".7" fill="currentColor"/></>,
   image: <><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></>,
+  'trending-up': <><path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/></>,
+  'clipboard-list': <><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5h6a1.5 1.5 0 0 0-1.5-1.5h-3A1.5 1.5 0 0 0 9 4.5ZM9 10h6M9 14h6M9 18h3"/></>,
+  warehouse: <><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V10Z"/><path d="M3 10h18M7 21v-7h4v7M15 14h2v3h-2z"/></>,
+  'shield-check': <><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/></>,
+  handshake: <><path d="m8 12 3-3a2 2 0 0 1 3 0l1 1"/><path d="m3 11 4-4 4 2M21 11l-4-4-3 2"/><path d="m7 13 4 4a2 2 0 0 0 3 0l4-4M3 11l-1 1 4 5 2-2M21 11l1 1-4 5-2-2"/></>,
+  'chart-no-axes-combined': <><path d="M3 3v18h18"/><path d="m7 14 4-4 4 4 6-7"/><path d="M17 7h4v4"/></>,
   'help-circle': <><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 4.2 1.8c-1.1 1-1.8 1.3-1.8 3M12 17h.01"/></>
 }
 
