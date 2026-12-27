@@ -1860,3 +1860,48 @@ button, .btn-primary, .btn-secondary, .hero-primary-action, .hero-secondary-acti
  .directory-grid { grid-template-columns:1fr; }
  .directory-card { padding:12px; }
 }
+
+
+/* Swipeable community stats with a centre-focused card */
+.ofm-community-mini{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  width:100%;
+  overflow-x:auto;
+  overflow-y:visible;
+  padding:15px max(18px,calc((100% - 245px)/2)) 20px;
+  scroll-padding-inline:50%;
+  scroll-snap-type:x mandatory;
+  overscroll-behavior-inline:contain;
+  scrollbar-width:none;
+  perspective:900px;
+}
+.ofm-community-mini::-webkit-scrollbar{display:none}
+.ofm-community-stat{
+  flex:0 0 245px;
+  width:245px;
+  min-height:94px;
+  scroll-snap-align:center;
+  transform:scale(var(--community-focus-scale,.94));
+  transform-origin:center;
+  transition:transform .22s ease,box-shadow .22s ease,border-color .22s ease;
+}
+.ofm-community-stat.is-community-focus{
+  z-index:2;
+  border-color:#a9c3a1;
+  box-shadow:0 13px 30px rgb(23 47 31 / 15%);
+}
+@media(max-width:640px){
+  .ofm-community-mini{
+    gap:7px;
+    padding:13px max(18px,calc((100% - 78vw)/2)) 18px;
+  }
+  .ofm-community-stat{
+    flex-basis:78vw;
+    width:78vw;
+    min-height:88px;
+    padding:12px 14px;
+  }
+}
+@media(prefers-reduced-motion:reduce){.ofm-community-stat{transition:none}}
