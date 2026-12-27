@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import ProductCatalog from '../components/ProductCatalog'
 import Icon from '../components/Icon'
@@ -7,6 +7,7 @@ import { getCommunityStats } from '../api'
 export default function Home() {
   const [stats,setStats]=useState(null)
   const [statsError,setStatsError]=useState(false)
+  const communityTrack=useRef(null)
   const navigate=useNavigate()
   useEffect(()=>{
     let active=true
@@ -15,12 +16,40 @@ export default function Home() {
   },[])
   const items=[
     ['farmers','users','Registered farmers','/community/farmers'],
-    ['buyers','user','Active buyers','/community/buyers'],
-    ['transporters','truck','Delivery partners','/community/transporters']
+    ['marketeers','store','Marketeers / sellers','/community/marketeers'],
+    ['buyers','user','Registered buyers','/community/buyers'],
+    ['transporters','truck','Transport partners','/community/transporters']
   ]
+  useEffect(()=>{
+    const track=communityTrack.current
+    if(!track)return
+    const cards=Array.from(track.querySelectorAll('.ofm-community-stat'))
+    if(!cards.length)return
+    let frame=0
+    const updateFocus=()=>{
+      cancelAnimationFrame(frame)
+      frame=requestAnimationFrame(()=>{
+        const bounds=track.getBoundingClientRect()
+        const centre=bounds.left+bounds.width/2
+        let nearest=null,nearestDistance=Infinity
+        cards.forEach(card=>{
+          const rect=card.getBoundingClientRect()
+          const distance=Math.abs(centre-(rect.left+rect.width/2))
+          const normalized=Math.min(distance/(bounds.width*.7),1)
+          card.style.setProperty('--community-focus-scale',(1-normalized*.09).toFixed(3))
+          if(distance<nearestDistance){nearestDistance=distance;nearest=card}
+        })
+        cards.forEach(card=>card.classList.toggle('is-community-focus',card===nearest))
+      })
+    }
+    track.addEventListener('scroll',updateFocus,{passive:true})
+    window.addEventListener('resize',updateFocus)
+    updateFocus()
+    return()=>{cancelAnimationFrame(frame);track.removeEventListener('scroll',updateFocus);window.removeEventListener('resize',updateFocus)}
+  },[stats])
   return <main className="ofm-feed">
     <div className="ofm-feed-tools">
-      <div className="ofm-community-mini" aria-label="OFM community">
+      <div className="ofm-community-mini" aria-label="OFM community" ref={communityTrack}>
         {items.map(([label,icon,title,path])=><button type="button" className="ofm-community-stat" key={label} title={title} onClick={()=>navigate(path)} aria-label={`Browse ${title.toLowerCase()}`}>
           <Icon name={icon}/><b>{stats?Number(stats[label]||0).toLocaleString():'—'}</b><small>{title}</small><span className="community-stat-open">Explore <Icon name="arrow-right" size={12}/></span>
         </button>)}
