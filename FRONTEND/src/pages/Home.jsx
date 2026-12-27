@@ -51,7 +51,7 @@ export default function Home() {
     <div className="ofm-feed-tools">
       <div className="ofm-community-mini" aria-label="OFM community" ref={communityTrack}>
         {items.map(([label,icon,title,path])=><button type="button" className="ofm-community-stat" key={label} title={title} onClick={()=>navigate(path)} aria-label={`Browse ${title.toLowerCase()}`}>
-          <Icon name={icon}/><b>{stats?Number(stats[label]||0).toLocaleString():'—'}</b><small>{title}</small><span className="community-stat-open">Explore <Icon name="arrow-right" size={12}/></span>
+          <Icon name={icon}/><b>{stats&&stats[label]!==undefined?Number(stats[label]||0).toLocaleString():'—'}</b><small>{title}</small><span className="community-stat-open">Explore <Icon name="arrow-right" size={12}/></span>
         </button>)}
       </div>
       {statsError&&<p className="community-stats-note">Community figures are temporarily unavailable.</p>}
