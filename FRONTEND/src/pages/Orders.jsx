@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
-import { getOrders, createReview } from '../api'
+import { getOrders, createReview, confirmDelivery } from '../api'
 import { formatCurrency } from '../utils/currency'
 
 export default function Orders() {
@@ -33,6 +33,18 @@ export default function Orders() {
       console.error('Failed to load orders:', error)
     }
     setLoading(false)
+  }
+
+  async function confirmReceipt(order) {
+    const accepted = window.confirm('Confirm that you have received this order?')
+    if (!accepted) return
+    try {
+      const result = await confirmDelivery(order._id, token)
+      if (!result.order) throw new Error(result.message || 'Receipt could not be confirmed.')
+      await loadOrders()
+    } catch (error) {
+      window.alert(error.message || 'Receipt could not be confirmed.')
+    }
   }
 
   async function submitReview(event) {
@@ -210,6 +222,9 @@ export default function Orders() {
                   {order.deliveryAddress && (
                     <p className="text-gray-600">Address: {order.deliveryAddress}</p>
                   )}
+                  {order.deliveryRequest?.transporter && (
+                    <p className="text-gray-600">Transporter: {order.deliveryRequest.transporter.name} · {order.deliveryRequest.status}</p>
+                  )}
                 </div>
               )}
 
@@ -221,6 +236,12 @@ export default function Orders() {
                 >
                   View Details
                 </Link>
+                {filterRole === 'buyer' && (
+                  (order.deliveryMethod === 'pickup' && order.status === 'ready' ||
+                   order.deliveryMethod === 'delivery' && order.status === 'shipped' && order.deliveryRequest?.status === 'delivered') && (
+                    <button type="button" onClick={() => confirmReceipt(order)} className="flex-1 bg-green-700 hover:bg-green-800 text-white py-2 rounded-lg font-semibold transition">Confirm received</button>
+                  )
+                )}
                 {filterRole === 'buyer' && order.status === 'delivered' && (
                   <button type="button" onClick={() => setReviewOrderId(order._id)} className="flex-1 bg-yellow-500 hover:bg-yellow-600 text-white py-2 rounded-lg font-semibold transition">Leave Review</button>
                 )}
