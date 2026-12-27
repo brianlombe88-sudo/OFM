@@ -72,7 +72,7 @@ export default function Nav() {
       rail.removeEventListener('focusin', pause)
       rail.removeEventListener('focusout', resume)
     }
-  }, [links.length, location.pathname])
+  }, [location.pathname])
 
   useEffect(() => {
     if (!token || user?.role !== 'buyer') { setCartCount(0); return }
