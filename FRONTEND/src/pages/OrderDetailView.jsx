@@ -89,6 +89,45 @@ export default function OrderDetailView() {
         </section>
       </div>
       {currentRole() === 'buyer' && ['processing', 'ready'].includes(order.status) && order.deliveryMethod === 'pickup' && <section className="dashboard-panel mt-5"><p className="section-kicker">Flexible collection</p><h2>Need more time to collect?</h2><p className="mt-2 text-sm text-gray-600">Request temporary storage at an activated participating market facility. Storage is subject to facility approval and available capacity.</p><Link to={'/storage?order=' + order._id} className="btn-primary mt-3 inline-flex">Request temporary storage</Link></section>}
+      {order.deliveryMethod === 'delivery' && <section className="dashboard-panel mt-5">
+        <p className="section-kicker">Live fulfilment</p>
+        <h2>Delivery progress</h2>
+        {order.deliveryRequest ? <>
+          <div className="mt-4 grid gap-3 sm:grid-cols-5">
+            {[
+              ['requested', 'Requested'],
+              ['accepted', 'Transporter assigned'],
+              ['pickedup', 'Picked up'],
+              ['intransit', 'On the way'],
+              ['delivered', 'At destination']
+            ].map(([status, label], index) => {
+              const steps = ['requested', 'accepted', 'pickedup', 'intransit', 'delivered']
+              const current = steps.indexOf(order.deliveryRequest.status)
+              const complete = current >= index
+              return <div key={status} className="flex items-center gap-2 sm:block">
+                <span className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${complete ? 'bg-green-700 text-white' : 'bg-gray-100 text-gray-500'}`}>{complete ? '✓' : index + 1}</span>
+                <span className="text-sm font-semibold text-gray-700 sm:mt-2 sm:block">{label}</span>
+              </div>
+            })}
+          </div>
+          {order.deliveryRequest.transporter && <div className="mt-5 rounded-xl bg-green-50 p-4">
+            <p className="text-xs font-bold uppercase tracking-wide text-green-800">Assigned transporter</p>
+            <p className="mt-1 font-semibold text-green-950">{order.deliveryRequest.transporter.name}</p>
+            {order.deliveryRequest.transporter.phone && <p className="text-sm text-green-900">{order.deliveryRequest.transporter.phone}</p>}
+          </div>}
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 text-sm">
+            <div><p className="text-gray-500">Pickup</p><p className="font-semibold">{order.deliveryRequest.pickup?.address || order.deliveryRequest.pickup?.location || 'Seller location'}</p></div>
+            <div><p className="text-gray-500">Drop-off</p><p className="font-semibold">{order.deliveryRequest.dropoff?.address || order.deliveryRequest.dropoff?.location || order.deliveryAddress}</p></div>
+          </div>
+          {order.deliveryRequest.proofOfDelivery?.receivedBy && <div className="mt-4 rounded-xl border border-green-200 p-4 text-sm">
+            <p className="font-semibold text-green-900">Delivery recorded</p>
+            <p>Received by: <strong>{order.deliveryRequest.proofOfDelivery.receivedBy}</strong></p>
+            {order.deliveryRequest.proofOfDelivery.note && <p className="mt-1 text-gray-600">{order.deliveryRequest.proofOfDelivery.note}</p>}
+            {order.deliveryRequest.proofOfDelivery.confirmedAt && <p className="mt-1 text-xs text-gray-500">{new Date(order.deliveryRequest.proofOfDelivery.confirmedAt).toLocaleString()}</p>}
+          </div>}
+          {order.deliveryRequest.status === 'delivered' && order.status !== 'delivered' && <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">The transporter has recorded delivery. Please confirm receipt from your Orders page once you have checked the produce.</p>}
+        </> : <p className="mt-3 text-sm text-gray-600">The seller has not dispatched this order yet. A transporter request will appear here after dispatch.</p>}
+      </section>}
       <section className="dashboard-panel mt-5">
         <p className="section-kicker">Order protection</p><h2>Report an issue</h2>
         {order.dispute ? <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm">A dispute has been submitted. Status: <strong>{order.dispute.status.replace('_', ' ')}</strong></p> : order.status === 'cancelled' ? <p className="mt-2 text-sm text-gray-500">Cancelled orders cannot be disputed.</p> : <form onSubmit={submitDispute} className="mt-3 grid gap-3 sm:max-w-xl">
