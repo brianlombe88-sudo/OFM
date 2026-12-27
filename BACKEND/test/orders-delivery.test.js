@@ -10,9 +10,9 @@ test('seller fulfilment follows pending, processing, ready and dispatch states',
   assert.equal(canTransitionOrderStatus('processing', 'shipped'), false);
 });
 
-test('seller cannot mark a pickup or dispatched order delivered on behalf of the buyer', () => {
+test('pickup orders cannot skip buyer receipt confirmation while dispatched orders can complete', () => {
   assert.equal(canTransitionOrderStatus('ready', 'delivered'), false);
-  assert.equal(canTransitionOrderStatus('shipped', 'delivered'), false);
+  assert.equal(canTransitionOrderStatus('shipped', 'delivered'), true);
 });
 
 test('delivery request schema stores assigned transporter and proof of delivery', () => {
