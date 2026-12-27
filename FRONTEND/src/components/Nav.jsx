@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom'
 import Icon from './Icon'
 import { getCart, getNotifications, getSecurityAlerts } from '../api'
@@ -21,6 +21,7 @@ export default function Nav() {
   const navigate = useNavigate()
   const location = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
+  const iconRailRef = useRef(null)
   const [cartCount, setCartCount] = useState(0)
   const [orderAlerts, setOrderAlerts] = useState(0)
   const [securityAlertCount, setSecurityAlertCount] = useState(0)
@@ -28,6 +29,50 @@ export default function Nav() {
   const user = token ? getUser() : null
   const canSell = ['farmer', 'marketeer', 'admin'].includes(user?.role)
   const dashboardPath = user ? dashboardFor(user.role) : '/login'
+
+  // Continuous, touch-friendly icon rail. The second set creates a seamless loop.
+  useEffect(() => {
+    const rail = iconRailRef.current
+    if (!rail) return
+    const track = rail.querySelector('.ofm-nav-track')
+    if (!track) return
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let frame = 0
+    let previous = 0
+    let paused = false
+    const update = (time) => {
+      if (previous && !paused && !reduceMotion.matches) {
+        const half = track.scrollWidth / 2
+        rail.scrollLeft += Math.min(time - previous, 40) * 0.022
+        if (half > 0 && rail.scrollLeft >= half) rail.scrollLeft -= half
+      }
+      previous = time
+      const centre = rail.getBoundingClientRect().left + rail.clientWidth / 2
+      let nearest = null, distance = Infinity
+      track.querySelectorAll('.nav-icon-link').forEach(link => {
+        const rect = link.getBoundingClientRect()
+        const d = Math.abs(centre - (rect.left + rect.width / 2))
+        link.classList.toggle('is-nav-focus', d < distance)
+        if (d < distance) { distance = d; nearest = link }
+      })
+      track.querySelectorAll('.nav-icon-link').forEach(link => link.classList.toggle('is-nav-focus', link === nearest))
+      frame = requestAnimationFrame(update)
+    }
+    const pause = () => { paused = true }
+    const resume = () => { paused = false; previous = 0 }
+    rail.addEventListener('mouseenter', pause)
+    rail.addEventListener('mouseleave', resume)
+    rail.addEventListener('focusin', pause)
+    rail.addEventListener('focusout', resume)
+    frame = requestAnimationFrame(update)
+    return () => {
+      cancelAnimationFrame(frame)
+      rail.removeEventListener('mouseenter', pause)
+      rail.removeEventListener('mouseleave', resume)
+      rail.removeEventListener('focusin', pause)
+      rail.removeEventListener('focusout', resume)
+    }
+  }, [links.length, location.pathname])
 
   useEffect(() => {
     if (!token || user?.role !== 'buyer') { setCartCount(0); return }
@@ -87,12 +132,16 @@ export default function Nav() {
         <Link to="/" className="brand-mark" aria-label="OFM Home" onClick={closeMenu}>
           <span className="brand-symbol">ofm</span><span className="brand-name">Our Farm Market</span>
         </Link>
-        <div className="nav-links ofm-nav-group">
-          {links.map(item => (
-            <NavLink key={item.to} to={item.to} end={item.end} title={item.label} aria-label={item.label} className={({ isActive }) => 'nav-icon-link' + (isActive ? ' active' : '')}>
-              <span className="nav-icon-with-badge"><Icon name={item.icon} size={24} />{item.label === 'Cart' && cartCount > 0 && <span className="nav-count-badge" aria-label={`${cartCount} items in cart`}>{cartCount > 99 ? '99+' : cartCount}</span>}{item.label === 'Orders' && orderAlerts > 0 && <span className="nav-count-badge" aria-label={`${orderAlerts} orders need attention`}>{orderAlerts > 99 ? '99+' : orderAlerts}</span>}{item.label === 'Security Centre' && securityAlertCount > 0 && <span className="nav-count-badge" aria-label={`${securityAlertCount} open security alerts`}>{securityAlertCount > 99 ? '99+' : securityAlertCount}</span>}</span><span className="nav-icon-label">{item.label}</span>
-            </NavLink>
-          ))}
+        <div className="nav-links ofm-nav-group" ref={iconRailRef} aria-label="Main navigation">
+          <div className="ofm-nav-track">
+            {[0, 1].map(copy => <div className="ofm-nav-set" key={copy} aria-hidden={copy === 1 ? 'true' : undefined}>
+              {links.map(item => (
+                <NavLink key={item.to} to={item.to} end={item.end} title={item.label} aria-label={item.label} tabIndex={copy === 1 ? -1 : undefined} onClick={copy === 1 ? e => e.preventDefault() : undefined} className={({ isActive }) => 'nav-icon-link' + (isActive ? ' active' : '')}>
+                  <span className="nav-icon-with-badge"><Icon name={item.icon} size={24} />{item.label === 'Cart' && cartCount > 0 && <span className="nav-count-badge" aria-label={`${cartCount} items in cart`}>{cartCount > 99 ? '99+' : cartCount}</span>}{item.label === 'Orders' && orderAlerts > 0 && <span className="nav-count-badge" aria-label={`${orderAlerts} orders need attention`}>{orderAlerts > 99 ? '99+' : orderAlerts}</span>}{item.label === 'Security Centre' && securityAlertCount > 0 && <span className="nav-count-badge" aria-label={`${securityAlertCount} open security alerts`}>{securityAlertCount > 99 ? '99+' : securityAlertCount}</span>}</span><span className="nav-icon-label">{item.label}</span>
+                </NavLink>
+              ))}
+            </div>)}
+          </div>
         </div>
         <div className="nav-actions ofm-nav-account">
           {token ? (
