@@ -1,7 +1,8 @@
 import React from 'react'
 import { Routes, Route } from 'react-router-dom'
 import Home from './pages/Home'
-import SellerProfile from './pages/SellerProfile'\nimport CommunityDirectory from './pages/CommunityDirectory'
+import SellerProfile from './pages/SellerProfile'
+import CommunityDirectory from './pages/CommunityDirectory'
 import Marketplace from './pages/Marketplace'
 import MarketPrices from './pages/MarketPrices'
 import Negotiations from './pages/Negotiations'
@@ -33,7 +34,8 @@ export default function App() {
           <Route path="/negotiations" element={<Negotiations />} />
           <Route path="/storage" element={<StorageNetwork />} />
           <Route path="/product/:id" element={<ProductDetails />} />
-          <Route path="/seller/:id" element={<SellerProfile />} />\n          <Route path="/community/:role" element={<CommunityDirectory />} />
+          <Route path="/seller/:id" element={<SellerProfile />} />
+          <Route path="/community/:role" element={<CommunityDirectory />} />
           <Route path="/add-product" element={<AddProduct />} />
           <Route path="/cart" element={<Cart />} />
           <Route path="/orders" element={<Orders />} />
