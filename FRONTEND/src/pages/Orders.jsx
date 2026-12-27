@@ -12,6 +12,7 @@ export default function Orders() {
   const [reviewRating, setReviewRating] = useState(5)
   const [reviewComment, setReviewComment] = useState('')
   const [reviewTags, setReviewTags] = useState([])
+  const [reviewType, setReviewType] = useState('product')
   const [reviewBusy, setReviewBusy] = useState(false)
   const [actionBusy, setActionBusy] = useState('')
 
@@ -40,11 +41,12 @@ export default function Orders() {
     event.preventDefault()
     setReviewBusy(true)
     try {
-      const result = await createReview(reviewOrderId, reviewRating, reviewComment, 'product', token, reviewTags)
+      const result = await createReview(reviewOrderId, reviewRating, reviewComment, reviewType, token, reviewTags)
       if (!result.review) throw new Error(result.message || 'Could not submit review.')
       setReviewOrderId(null)
       setReviewComment('')
       setReviewTags([])
+      setReviewType('product')
       await loadOrders()
     } catch (error) { window.alert(error.message || 'Could not submit review.') }
     finally { setReviewBusy(false) }
@@ -75,7 +77,7 @@ export default function Orders() {
     pending: ['processing', 'Accept & prepare'],
     paid: ['processing', 'Start preparing'],
     processing: ['ready', 'Mark ready'],
-    ready: order.deliveryMethod === 'delivery' ? ['shipped', 'Dispatch order'] : ['delivered', 'Complete pickup']
+    ready: order.deliveryMethod === 'delivery' ? ['shipped', 'Dispatch to transporter'] : null
   }[order.status])
 
   const getStatusColor = (status) => {
@@ -251,13 +253,20 @@ export default function Orders() {
                   View Details
                 </Link>
                 {filterRole === 'seller' && sellerNextAction(order) && <button type="button" disabled={actionBusy === order._id} onClick={() => changeStatus(order._id, sellerNextAction(order)[0])} className="flex-1 rounded-lg bg-emerald-700 px-3 py-2 font-semibold text-white disabled:opacity-50">{actionBusy === order._id ? 'Updating…' : sellerNextAction(order)[1]}</button>}
-                {filterRole === 'buyer' && ['ready', 'shipped'].includes(order.status) && <button type="button" disabled={actionBusy === order._id} onClick={() => markReceived(order._id)} className="flex-1 rounded-lg bg-emerald-700 px-3 py-2 font-semibold text-white disabled:opacity-50">{actionBusy === order._id ? 'Updating…' : 'Confirm received'}</button>}
+                {filterRole === 'buyer' && ((order.deliveryMethod === 'pickup' && order.status === 'ready') || (order.deliveryMethod === 'delivery' && order.status === 'shipped' && order.deliveryRequest?.status === 'delivered')) && <button type="button" disabled={actionBusy === order._id} onClick={() => markReceived(order._id)} className="flex-1 rounded-lg bg-emerald-700 px-3 py-2 font-semibold text-white disabled:opacity-50">{actionBusy === order._id ? 'Updating…' : 'Confirm received'}</button>}
                 {filterRole === 'buyer' && order.status === 'delivered' && (
                   <button type="button" onClick={() => setReviewOrderId(order._id)} className="flex-1 bg-yellow-500 hover:bg-yellow-600 text-white py-2 rounded-lg font-semibold transition">Leave Review</button>
                 )}
               </div>
               {reviewOrderId === order._id && <form onSubmit={submitReview} className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
                 <h4 className="font-bold text-gray-900">How was this order?</h4>
+                <label className="mt-3 block text-sm font-semibold">Review about
+                  <select value={reviewType} onChange={event => setReviewType(event.target.value)} className="form-control mt-1 max-w-xs">
+                    <option value="product">Produce quality</option>
+                    <option value="seller">Seller experience</option>
+                    {order.deliveryRequest?.transporter && <option value="transporter">Transporter experience</option>}
+                  </select>
+                </label>
                 <label className="mt-3 block text-sm font-semibold">Rating
                   <select value={reviewRating} onChange={event => setReviewRating(Number(event.target.value))} className="form-control max-w-32"><option value="5">5 stars</option><option value="4">4 stars</option><option value="3">3 stars</option><option value="2">2 stars</option><option value="1">1 star</option></select>
                 </label>
