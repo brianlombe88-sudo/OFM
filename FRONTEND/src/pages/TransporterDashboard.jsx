@@ -123,7 +123,7 @@ export default function TransporterDashboard() {
             </div>
             <p className="mt-3 text-sm text-gray-600">Order {job.order?._id ? `#${job.order._id.slice(-6).toUpperCase()}` : ''} · {job.order?.quantity || '—'} units · {job.order?.product?.title || 'Produce order'}</p>
             {job.order?.seller?.name && <p className="mt-1 text-xs text-gray-500">Pickup from {job.order.seller.name}</p>}
-            {job.order?.buyer?.name && <p className="mt-1 text-xs text-gray-500">Deliver to {job.order.buyer.name}</p>
+            {job.order?.buyer?.name && <p className="mt-1 text-xs text-gray-500">Deliver to {job.order.buyer.name}</p>}
             <button type="button" className="btn-primary mt-4" disabled={workingId === job._id} onClick={() => accept(job)}>{workingId === job._id ? 'Accepting…' : 'Accept request'}</button>
           </article>)}
         </div> : <div className="dashboard-empty">There are no open delivery requests right now.</div>}
