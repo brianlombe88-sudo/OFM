@@ -60,13 +60,14 @@ app.use('/api', (req, res, next) => { recordMutationActivity(req); next(); });
 app.get('/api/community/stats', async (req, res) => {
   try {
     const User = require('./models/User');
-    const [farmers, buyers, transporters] = await Promise.all([
+    const [farmers, marketeers, buyers, transporters] = await Promise.all([
       User.countDocuments({ role: 'farmer', isActive: true }),
+      User.countDocuments({ role: 'marketeer', isActive: true }),
       User.countDocuments({ role: 'buyer', isActive: true }),
       User.countDocuments({ role: 'transporter', isActive: true })
     ]);
     res.set('Cache-Control', 'public, max-age=60');
-    res.json({ stats: { farmers, buyers, transporters } });
+    res.json({ stats: { farmers, marketeers, buyers, transporters } });
   } catch (error) {
     res.status(500).json({ message: 'Community statistics are temporarily unavailable.' });
   }
