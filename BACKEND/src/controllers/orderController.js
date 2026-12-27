@@ -160,7 +160,7 @@ const updateOrderStatus = async (req, res) => {
 
     if (status === 'shipped' && updated.deliveryMethod === 'delivery') {
       try {
-        let job = await DeliveryRequest.findOne({ order: updated._id });
+        let job = await DeliveryRequest.findOne({ order: updated._id, status: { $ne: 'cancelled' } });
         if (!job) {
           const product = await Product.findById(updated.product).select('location');
           const location = product?.location || {};
