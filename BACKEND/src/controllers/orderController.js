@@ -3,6 +3,7 @@ const Transaction = require('../models/Transaction');
 const Product = require('../models/Product');
 const Notification = require('../models/Notification');
 const Dispute = require('../models/Dispute');
+const DeliveryRequest = require('../models/DeliveryRequest');
 const { canTransitionOrderStatus } = require('../services/orderState');
 const { calculateOrderTotals } = require('../services/commissionService');
 const mongoose = require('mongoose');
@@ -103,6 +104,7 @@ const getOrders = async (req, res) => {
       .populate('buyer', 'name phone')
       .populate('seller', 'name phone')
       .populate('product', 'title price currency images unit')
+      .populate({ path: 'deliveryRequest', populate: { path: 'transporter', select: 'name phone rating' } })
       .sort({ createdAt: -1 }).limit(100);
     res.json({ orders });
   } catch (error) {
@@ -117,7 +119,8 @@ const getOrder = async (req, res) => {
     const order = await Order.findById(req.params.id)
       .populate('buyer', 'name phone email')
       .populate('seller', 'name phone email rating')
-      .populate('product', 'title price currency images unit');
+      .populate('product', 'title price currency images unit location')
+      .populate({ path: 'deliveryRequest', populate: { path: 'transporter', select: 'name phone rating' } });
     if (!order) return res.status(404).json({ message: 'Order not found' });
     if (!order.buyer._id.equals(req.user._id) && !order.seller._id.equals(req.user._id) && req.user.role !== 'admin') {
       return res.status(403).json({ message: 'Not authorized' });
@@ -144,14 +147,58 @@ const updateOrderStatus = async (req, res) => {
     if (!['processing', 'ready', 'shipped', 'cancelled'].includes(status) || !canTransitionOrderStatus(order.status, status)) {
       return res.status(400).json({ message: 'This order status transition is not allowed.' });
     }
+    if (status === 'shipped' && order.deliveryMethod !== 'delivery') {
+      return res.status(400).json({ message: 'Only delivery orders can be dispatched to a transporter.' });
+    }
+
     const updated = await Order.findOneAndUpdate(
       { _id: order._id, status: order.status },
       { $set: { status }, $push: { events: { status, note: String(note).slice(0, 500), actor: req.user._id, at: new Date() } } },
       { new: true, runValidators: true }
     );
     if (!updated) return res.status(409).json({ message: 'Order changed; refresh and try again.' });
+
+    if (status === 'shipped' && updated.deliveryMethod === 'delivery') {
+      try {
+        let job = await DeliveryRequest.findOne({ order: updated._id });
+        if (!job) {
+          const product = await Product.findById(updated.product).select('location');
+          const location = product?.location || {};
+          const pickupParts = [location.town, location.district, location.province].filter(Boolean);
+          const pickupLabel = pickupParts.join(', ') || 'Seller pickup location';
+          job = await DeliveryRequest.create({
+            order: updated._id,
+            pickup: {
+              location: pickupLabel,
+              address: pickupLabel,
+              province: location.province || '',
+              district: location.district || '',
+              town: location.town || ''
+            },
+            dropoff: {
+              location: updated.deliveryAddress,
+              address: updated.deliveryAddress
+            },
+            status: 'requested',
+            events: [{ status: 'requested', note: 'Seller dispatched the order; it is available to verified transporters.', actor: req.user._id }]
+          });
+        }
+        updated.deliveryRequest = job._id;
+        await updated.save();
+        await notify(updated.buyer, updated, 'delivery_requested', 'Transporter requested', 'Your order has been dispatched and is now available to verified OFM transporters.');
+      } catch (deliveryError) {
+        console.error('Create delivery request failed', deliveryError);
+        await DeliveryRequest.deleteOne({ order: updated._id, status: 'requested', transporter: { $exists: false } }).catch(() => {});
+        await Order.findOneAndUpdate(
+          { _id: updated._id, status: 'shipped' },
+          { $set: { status: 'ready', deliveryRequest: null }, $pull: { events: { status: 'shipped', actor: req.user._id } } }
+        ).catch(() => {});
+        return res.status(500).json({ message: 'The delivery request could not be created. The order has been returned to ready status; please try dispatching again.' });
+      }
+    }
+
     await notify(updated.buyer, updated, 'order_status', 'Order update', `Your order is now ${status.replace('_', ' ')}.`);
-    res.json({ order: updated, message: `Order updated to ${status}.` });
+    res.json({ order: updated, message: status === 'shipped' ? 'Order dispatched and delivery request created.' : `Order updated to ${status}.` });
   } catch (error) {
     console.error('Update order status failed', error);
     res.status(500).json({ message: 'Unable to update order status' });
@@ -164,14 +211,29 @@ const confirmDelivery = async (req, res) => {
     const order = await Order.findById(req.params.id);
     if (!order) return res.status(404).json({ message: 'Order not found' });
     if (!order.buyer.equals(req.user._id)) return res.status(403).json({ message: 'Only the buyer can confirm receipt.' });
+    if (order.deliveryMethod === 'pickup' && order.status !== 'ready') {
+      return res.status(400).json({ message: 'The seller must mark the order ready for pickup first.' });
+    }
+    if (order.deliveryMethod === 'delivery') {
+      if (order.status !== 'shipped' || !order.deliveryRequest) {
+        return res.status(400).json({ message: 'The order has not been dispatched yet.' });
+      }
+      const delivery = await DeliveryRequest.findOne({ _id: order.deliveryRequest, status: 'delivered' });
+      if (!delivery) return res.status(400).json({ message: 'The transporter must record delivery before you can confirm receipt.' });
+    }
     if (!['ready', 'shipped'].includes(order.status)) return res.status(400).json({ message: 'This order is not ready for receipt confirmation.' });
     order.status = 'delivered';
     order.deliveredAt = new Date();
     order.events.push({ status: 'delivered', note: 'Buyer confirmed receipt of produce.', actor: req.user._id });
     await order.save();
     await notify(order.seller, order, 'delivery_confirmed', 'Delivery confirmed', 'The buyer confirmed receipt of the order.');
+    if (order.deliveryRequest) {
+      const delivery = await DeliveryRequest.findById(order.deliveryRequest).select('transporter');
+      if (delivery?.transporter) await notify(delivery.transporter, order, 'delivery_confirmed', 'Receipt confirmed', 'The buyer confirmed receipt of the delivery.');
+    }
     res.json({ order, message: 'Receipt confirmed.' });
   } catch (error) {
+    console.error('Confirm delivery failed', error);
     res.status(500).json({ message: 'Unable to confirm delivery.' });
   }
 };
