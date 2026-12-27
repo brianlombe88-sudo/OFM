@@ -70,7 +70,7 @@ Design principles:
 3. **Buyer journey:** refine cart, checkout presentation, orders and order details without changing API behavior.
 4. **Workspaces:** refine seller, buyer, transporter and admin dashboards while retaining role authorization and real API data.
 5. **Android and iPhone:** optimize from 320px upward; mobile navigation, product browsing, filters, forms, tables, dashboards, safe areas, virtual keyboards and touch controls.
-6. **PWA readiness assessment:** assess installability/offline public-content options separately. Do not add service-worker caching for private or transactional data, and do not alter deployment routing.
+6. **PWA readiness:** add install metadata, a scalable app icon, production-only service-worker registration and a privacy-safe public-shell cache. Keep API, authentication and transactional data network-only; verify installation on real devices.
 7. **Verification:** run production build and available tests; check routes, role flows, API wiring, accessibility, console errors and representative viewport sizes. Clearly distinguish emulation from real-device testing.
 
 ## Current status
@@ -81,7 +81,9 @@ Design principles:
 - [x] Frontend routes, core marketplace components, API client, styles, package/configuration and key backend models/routes inspected.
 - [ ] Local-only uncommitted work reconciled (cannot be observed through the GitHub repository connection).
 - [ ] Phase 1 implementation.
-- [ ] Phases 2–7 implementation and verification.
+- [ ] Phases 1–5 implementation.
+- [x] Phase 6 PWA foundation implemented on a feature branch; build, browser and real-device verification pending.
+- [ ] Phase 7 release verification.
 
 ## Naming convention
 
