@@ -2,6 +2,9 @@ import React from 'react'
 
 const paths = {
   home: <><path d="m3 10 9-7 9 7"/><path d="M5 9v11h14V9"/><path d="M9 20v-6h6v6"/></>,
+  'arrow-left': <><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></>,
+  'arrow-right': <><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></>,
+  'arrow-up-right': <><path d="M7 17 17 7"/><path d="M8 7h9v9"/></>,
   search: <><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></>,
   sliders: <><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></>,
   cart: <><path d="M3 3h2l2.2 11.2a2 2 0 0 0 2 1.6h8.9a2 2 0 0 0 1.9-1.4L22 8H6"/><circle cx="10" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></>,
