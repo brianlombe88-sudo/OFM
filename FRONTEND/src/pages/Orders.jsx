@@ -241,6 +241,7 @@ export default function Orders() {
                   {order.deliveryAddress && (
                     <p className="text-gray-600">Address: {order.deliveryAddress}</p>
                   )}
+                  {order.deliveryRequest && <p className="mt-1 text-sm text-green-800">Transport: {order.deliveryRequest.status.replace('_', ' ')}{order.deliveryRequest.transporter?.name ? ` · ${order.deliveryRequest.transporter.name}` : ''}</p>}
                 </div>
               )}
 
@@ -255,7 +256,7 @@ export default function Orders() {
                 {filterRole === 'seller' && sellerNextAction(order) && <button type="button" disabled={actionBusy === order._id} onClick={() => changeStatus(order._id, sellerNextAction(order)[0])} className="flex-1 rounded-lg bg-emerald-700 px-3 py-2 font-semibold text-white disabled:opacity-50">{actionBusy === order._id ? 'Updating…' : sellerNextAction(order)[1]}</button>}
                 {filterRole === 'buyer' && ((order.deliveryMethod === 'pickup' && order.status === 'ready') || (order.deliveryMethod === 'delivery' && order.status === 'shipped' && order.deliveryRequest?.status === 'delivered')) && <button type="button" disabled={actionBusy === order._id} onClick={() => markReceived(order._id)} className="flex-1 rounded-lg bg-emerald-700 px-3 py-2 font-semibold text-white disabled:opacity-50">{actionBusy === order._id ? 'Updating…' : 'Confirm received'}</button>}
                 {filterRole === 'buyer' && order.status === 'delivered' && (
-                  <button type="button" onClick={() => setReviewOrderId(order._id)} className="flex-1 bg-yellow-500 hover:bg-yellow-600 text-white py-2 rounded-lg font-semibold transition">Leave Review</button>
+                  <button type="button" onClick={() => { setReviewType('product'); setReviewOrderId(order._id) }} className="flex-1 bg-yellow-500 hover:bg-yellow-600 text-white py-2 rounded-lg font-semibold transition">Leave Review</button>
                 )}
               </div>
               {reviewOrderId === order._id && <form onSubmit={submitReview} className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
