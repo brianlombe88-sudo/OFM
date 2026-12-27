@@ -7,7 +7,7 @@ const Product = require('../models/Product');
 const getCommunityDirectory = async (req, res) => {
   try {
     const role = String(req.params.role || '').toLowerCase();
-    if (!['farmer', 'buyer', 'transporter'].includes(role)) {
+    if (!['farmer', 'marketeer', 'buyer', 'transporter'].includes(role)) {
       return res.status(400).json({ message: 'Invalid community directory.' });
     }
     const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
