@@ -8,7 +8,7 @@ const DeliveryEventSchema = new mongoose.Schema({
 }, { _id: false });
 
 const DeliveryRequestSchema = new mongoose.Schema({
-  order: { type: mongoose.Schema.Types.ObjectId, ref: 'Order', required: true, unique: true },
+  order: { type: mongoose.Schema.Types.ObjectId, ref: 'Order', required: true },
   pickup: {
     location: String, address: String, province: String, district: String, town: String,
     latitude: Number, longitude: Number
