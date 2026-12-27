@@ -2,8 +2,8 @@ const NEXT_ORDER_STATUSES = Object.freeze({
   pending: ['processing', 'cancelled'],
   paid: ['processing', 'cancelled'],
   processing: ['ready', 'cancelled'],
-  ready: ['shipped', 'delivered', 'cancelled'],
-  shipped: ['delivered'],
+  ready: ['shipped', 'cancelled'],
+  shipped: [],
   delivered: [],
   cancelled: []
 });
