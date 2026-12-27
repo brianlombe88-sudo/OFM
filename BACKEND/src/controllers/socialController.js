@@ -15,7 +15,7 @@ const getCommunityDirectory = async (req, res) => {
     const query = String(req.query.q || '').trim().slice(0, 80);
     const filter = { role, isActive: true };
     if (query) {
-      const escaped = query.replace(/[.*+?^${}()|[\\]\\]/g, character => '\\' + character);
+      const escaped = query.split('').map(character => '.*+?^${}()|[]\\'.includes(character) ? '\\' + character : character).join('');
       filter.$or = [
         { name: { $regex: escaped, $options: 'i' } },
         { 'location.town': { $regex: escaped, $options: 'i' } },
