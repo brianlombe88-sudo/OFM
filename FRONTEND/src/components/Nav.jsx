@@ -30,7 +30,7 @@ export default function Nav() {
   const canSell = ['farmer', 'marketeer', 'admin'].includes(user?.role)
   const dashboardPath = user ? dashboardFor(user.role) : '/login'
 
-  // Continuous, touch-friendly icon rail. The second set creates a seamless loop.
+  // Smooth ping-pong icon rail: travel to the final item, pause, then reverse.
   useEffect(() => {
     const rail = iconRailRef.current
     if (!rail) return
@@ -40,22 +40,40 @@ export default function Nav() {
     let frame = 0
     let previous = 0
     let paused = false
+    let direction = 1
+    let pauseUntil = 0
+    const speed = 0.022
+    const endpointPause = 850
+
     const update = (time) => {
-      if (previous && !paused && !reduceMotion.matches) {
-        const half = track.scrollWidth / 2
-        rail.scrollLeft += Math.min(time - previous, 40) * 0.022
-        if (half > 0 && rail.scrollLeft >= half) rail.scrollLeft -= half
+      const half = track.scrollWidth / 2
+      const end = Math.max(0, half - rail.clientWidth)
+      if (previous && !paused && !reduceMotion.matches && end > 0 && time >= pauseUntil) {
+        const step = Math.min(time - previous, 40) * speed * direction
+        const next = rail.scrollLeft + step
+        if (direction > 0 && next >= end) {
+          rail.scrollLeft = end
+          direction = -1
+          pauseUntil = time + endpointPause
+        } else if (direction < 0 && next <= 0) {
+          rail.scrollLeft = 0
+          direction = 1
+          pauseUntil = time + endpointPause
+        } else {
+          rail.scrollLeft = Math.max(0, Math.min(end, next))
+        }
       }
       previous = time
       const centre = rail.getBoundingClientRect().left + rail.clientWidth / 2
       let nearest = null, distance = Infinity
-      track.querySelectorAll('.nav-icon-link').forEach(link => {
+      track.querySelectorAll('.ofm-nav-set:first-child .nav-icon-link').forEach(link => {
         const rect = link.getBoundingClientRect()
         const d = Math.abs(centre - (rect.left + rect.width / 2))
-        link.classList.toggle('is-nav-focus', d < distance)
         if (d < distance) { distance = d; nearest = link }
       })
-      track.querySelectorAll('.nav-icon-link').forEach(link => link.classList.toggle('is-nav-focus', link === nearest))
+      track.querySelectorAll('.nav-icon-link').forEach(link => {
+        link.classList.toggle('is-nav-focus', link === nearest)
+      })
       frame = requestAnimationFrame(update)
     }
     const pause = () => { paused = true }
