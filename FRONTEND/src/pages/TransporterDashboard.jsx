@@ -22,6 +22,7 @@ export default function TransporterDashboard() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [workingId, setWorkingId] = useState('')
+  const [proofById, setProofById] = useState({})
 
   const load = useCallback(async () => {
     setError('')
@@ -69,15 +70,14 @@ export default function TransporterDashboard() {
   async function advance(delivery) {
     const status = nextStatus[delivery.status]
     if (!status) return
+    const proof = proofById[delivery._id] || {}
+    if (status === 'delivered' && String(proof.receivedBy || '').trim().length < 2) {
+      setError('Enter the name of the person who received the order before completing delivery.')
+      return
+    }
     setWorkingId(delivery._id)
     setError('')
     try {
-      let proof = {}
-      if (status === 'delivered') {
-        const receivedBy = window.prompt('Who received this delivery? Enter their name.')
-        if (!receivedBy || receivedBy.trim().length < 2) throw new Error('A receiver name is required to complete delivery.')
-        proof = { receivedBy: receivedBy.trim() }
-      }
       const result = await updateDeliveryStatus(delivery._id, status, token, proof)
       if (!result.job) throw new Error(result.message || 'Could not update delivery status.')
       await load()
@@ -86,6 +86,13 @@ export default function TransporterDashboard() {
     } finally {
       setWorkingId('')
     }
+  }
+
+  function updateProof(deliveryId, field, value) {
+    setProofById(current => ({
+      ...current,
+      [deliveryId]: { ...(current[deliveryId] || {}), [field]: value }
+    }))
   }
 
   if (loading) return <div className="dashboard-shell"><div className="dashboard-loading">Loading your transport workspace…</div></div>
@@ -114,7 +121,9 @@ export default function TransporterDashboard() {
               <div><h3 className="font-bold text-gray-900">{job.pickup?.location || job.pickup?.address || 'Pickup location'}</h3><p className="mt-1 text-sm text-gray-600">To {job.dropoff?.location || job.dropoff?.address || 'delivery location'}</p></div>
               <span className="status-pill">Requested</span>
             </div>
-            <p className="mt-3 text-sm text-gray-600">Order {job.order?._id ? `#${job.order._id.slice(-6).toUpperCase()}` : ''} · {job.order?.quantity || '—'} units</p>
+            <p className="mt-3 text-sm text-gray-600">Order {job.order?._id ? `#${job.order._id.slice(-6).toUpperCase()}` : ''} · {job.order?.quantity || '—'} units · {job.order?.product?.title || 'Produce order'}</p>
+            {job.order?.seller?.name && <p className="mt-1 text-xs text-gray-500">Pickup from {job.order.seller.name}</p>}
+            {job.order?.buyer?.name && <p className="mt-1 text-xs text-gray-500">Deliver to {job.order.buyer.name}</p>}
             <button type="button" className="btn-primary mt-4" disabled={workingId === job._id} onClick={() => accept(job)}>{workingId === job._id ? 'Accepting…' : 'Accept request'}</button>
           </article>)}
         </div> : <div className="dashboard-empty">There are no open delivery requests right now.</div>}
@@ -128,9 +137,15 @@ export default function TransporterDashboard() {
               <td>{delivery.pickup?.location || delivery.pickup?.address || 'Pickup'} → {delivery.dropoff?.location || delivery.dropoff?.address || 'Drop-off'}</td>
               <td>{delivery.order?._id ? `#${delivery.order._id.slice(-6).toUpperCase()}` : '—'}</td>
               <td><span className="status-pill">{delivery.status}</span></td>
-              <td>{nextStatus[delivery.status]
-                ? <button type="button" className="btn-secondary" disabled={workingId === delivery._id} onClick={() => advance(delivery)}>{actionLabel[delivery.status]}</button>
-                : 'Complete'}</td>
+              <td>
+                {delivery.status === 'intransit' && <div className="mb-2 grid min-w-48 gap-2">
+                  <input className="form-control" value={proofById[delivery._id]?.receivedBy || ''} onChange={event => updateProof(delivery._id, 'receivedBy', event.target.value)} placeholder="Name of receiver" aria-label="Name of person receiving order" maxLength={120} />
+                  <input className="form-control" value={proofById[delivery._id]?.note || ''} onChange={event => updateProof(delivery._id, 'note', event.target.value)} placeholder="Delivery note (optional)" aria-label="Delivery note" maxLength={500} />
+                </div>}
+                {nextStatus[delivery.status]
+                  ? <button type="button" className="btn-secondary" disabled={workingId === delivery._id} onClick={() => advance(delivery)}>{workingId === delivery._id ? 'Updating…' : actionLabel[delivery.status]}</button>
+                  : delivery.proofOfDelivery?.receivedBy ? <span className="text-xs text-gray-600">Received by {delivery.proofOfDelivery.receivedBy}</span> : 'Complete'}
+              </td>
             </tr>)}</tbody>
           </table>
         </div> : <div className="dashboard-empty">No deliveries have been assigned yet.</div>}

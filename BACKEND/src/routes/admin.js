@@ -4,17 +4,24 @@ const {
   getDashboardStats,
   getUsers,
   getProducts,
-  suspendUser,
-  removeProduct,
   getTransactions
 } = require('../controllers/adminController');
+const { updateUserStatus, moderateProduct } = require('../controllers/adminSecurityController');
 const { auth, admin } = require('../middleware/auth');
 
 router.get('/dashboard', auth, admin, getDashboardStats);
 router.get('/users', auth, admin, getUsers);
 router.get('/products', auth, admin, getProducts);
 router.get('/transactions', auth, admin, getTransactions);
-router.post('/suspend-user', auth, admin, suspendUser);
-router.post('/remove-product', auth, admin, removeProduct);
+
+// Compatibility routes now use reason-required, audited and reversible enforcement.
+router.post('/suspend-user', auth, admin, (req, res, next) => {
+  req.body = { ...(req.body || {}), action: 'suspend' };
+  return updateUserStatus(req, res, next);
+});
+router.post('/remove-product', auth, admin, (req, res, next) => {
+  req.body = { ...(req.body || {}), action: 'hide', productId: req.body?.productId };
+  return moderateProduct(req, res, next);
+});
 
 module.exports = router;

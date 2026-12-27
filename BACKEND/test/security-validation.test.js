@@ -83,7 +83,7 @@ test('mock payment verification and fallback JWT secrets are disabled', async ()
   }
 });
 
-test('checkout and payment confirmation fail closed without provider verification', async () => {
+test('checkout validates order requests while online payment remains unavailable', async () => {
   const response = {
     statusCode: 200,
     status(code) {
@@ -95,9 +95,9 @@ test('checkout and payment confirmation fail closed without provider verificatio
       return this;
     }
   };
-  await orderController.checkout({}, response);
-  assert.equal(response.statusCode, 503);
-  assert.match(response.body.message, /verified payment provider/);
+  await orderController.checkout({ body: {} }, response);
+  assert.equal(response.statusCode, 400);
+  assert.match(response.body.message, /valid items/);
 
   const paymentResponse = { ...response, status: response.status, json: response.json, statusCode: 200 };
   await orderController.confirmPayment({}, paymentResponse);

@@ -30,7 +30,14 @@ const UserSchema = new mongoose.Schema({
   isFarmVerified: { type: Boolean, default: false },
   isTopSeller: { type: Boolean, default: false },
   transporterAvailability: { type: Boolean, default: false },
-  coordinates: { latitude: Number, longitude: Number }
+  isFacilityAgent: { type: Boolean, default: false },
+  adminDeactivatedAt: Date,
+  adminDeactivatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  adminActionReason: { type: String, default: '', maxlength: 1000 },
+  isAdminDeleted: { type: Boolean, default: false },
+  adminDeletedAt: Date,
+  coordinates: { latitude: Number, longitude: Number },
+  lastSeenAt: { type: Date, default: null, index: true }
 }, { timestamps: true });
 
 UserSchema.pre('save', async function(next) {

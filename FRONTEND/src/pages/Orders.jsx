@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
-import { getOrders, createReview, confirmDelivery } from '../api'
+import { getOrders, createReview, updateOrderStatus, confirmDelivery } from '../api'
 import { formatCurrency } from '../utils/currency'
 
 export default function Orders() {
@@ -12,7 +12,9 @@ export default function Orders() {
   const [reviewRating, setReviewRating] = useState(5)
   const [reviewComment, setReviewComment] = useState('')
   const [reviewTags, setReviewTags] = useState([])
+  const [reviewType, setReviewType] = useState('product')
   const [reviewBusy, setReviewBusy] = useState(false)
+  const [actionBusy, setActionBusy] = useState('')
 
   const token = localStorage.getItem('fm_token')
 
@@ -35,31 +37,48 @@ export default function Orders() {
     setLoading(false)
   }
 
-  async function confirmReceipt(order) {
-    const accepted = window.confirm('Confirm that you have received this order?')
-    if (!accepted) return
-    try {
-      const result = await confirmDelivery(order._id, token)
-      if (!result.order) throw new Error(result.message || 'Receipt could not be confirmed.')
-      await loadOrders()
-    } catch (error) {
-      window.alert(error.message || 'Receipt could not be confirmed.')
-    }
-  }
-
   async function submitReview(event) {
     event.preventDefault()
     setReviewBusy(true)
     try {
-      const result = await createReview(reviewOrderId, reviewRating, reviewComment, 'product', token, reviewTags)
+      const result = await createReview(reviewOrderId, reviewRating, reviewComment, reviewType, token, reviewTags)
       if (!result.review) throw new Error(result.message || 'Could not submit review.')
       setReviewOrderId(null)
       setReviewComment('')
       setReviewTags([])
+      setReviewType('product')
       await loadOrders()
     } catch (error) { window.alert(error.message || 'Could not submit review.') }
     finally { setReviewBusy(false) }
   }
+
+
+  async function changeStatus(orderId, status) {
+    setActionBusy(orderId)
+    try {
+      const result = await updateOrderStatus(orderId, status, token)
+      if (!result.order) throw new Error(result.message || 'Order update failed.')
+      await loadOrders()
+    } catch (error) { window.alert(error.message || 'Order update failed.') }
+    finally { setActionBusy('') }
+  }
+
+  async function markReceived(orderId) {
+    setActionBusy(orderId)
+    try {
+      const result = await confirmDelivery(orderId, token)
+      if (!result.order) throw new Error(result.message || 'Could not confirm receipt.')
+      await loadOrders()
+    } catch (error) { window.alert(error.message || 'Could not confirm receipt.') }
+    finally { setActionBusy('') }
+  }
+
+  const sellerNextAction = order => ({
+    pending: ['processing', 'Accept & prepare'],
+    paid: ['processing', 'Start preparing'],
+    processing: ['ready', 'Mark ready'],
+    ready: order.deliveryMethod === 'delivery' ? ['shipped', 'Dispatch to transporter'] : null
+  }[order.status])
 
   const getStatusColor = (status) => {
     switch (status) {
@@ -222,9 +241,7 @@ export default function Orders() {
                   {order.deliveryAddress && (
                     <p className="text-gray-600">Address: {order.deliveryAddress}</p>
                   )}
-                  {order.deliveryRequest?.transporter && (
-                    <p className="text-gray-600">Transporter: {order.deliveryRequest.transporter.name} · {order.deliveryRequest.status}</p>
-                  )}
+                  {order.deliveryRequest && <p className="mt-1 text-sm text-green-800">Transport: {order.deliveryRequest.status.replace('_', ' ')}{order.deliveryRequest.transporter?.name ? ` · ${order.deliveryRequest.transporter.name}` : ''}</p>}
                 </div>
               )}
 
@@ -236,18 +253,21 @@ export default function Orders() {
                 >
                   View Details
                 </Link>
-                {filterRole === 'buyer' && (
-                  (order.deliveryMethod === 'pickup' && order.status === 'ready' ||
-                   order.deliveryMethod === 'delivery' && order.status === 'shipped' && order.deliveryRequest?.status === 'delivered') && (
-                    <button type="button" onClick={() => confirmReceipt(order)} className="flex-1 bg-green-700 hover:bg-green-800 text-white py-2 rounded-lg font-semibold transition">Confirm received</button>
-                  )
-                )}
+                {filterRole === 'seller' && sellerNextAction(order) && <button type="button" disabled={actionBusy === order._id} onClick={() => changeStatus(order._id, sellerNextAction(order)[0])} className="flex-1 rounded-lg bg-emerald-700 px-3 py-2 font-semibold text-white disabled:opacity-50">{actionBusy === order._id ? 'Updating…' : sellerNextAction(order)[1]}</button>}
+                {filterRole === 'buyer' && ((order.deliveryMethod === 'pickup' && order.status === 'ready') || (order.deliveryMethod === 'delivery' && order.status === 'shipped' && order.deliveryRequest?.status === 'delivered')) && <button type="button" disabled={actionBusy === order._id} onClick={() => markReceived(order._id)} className="flex-1 rounded-lg bg-emerald-700 px-3 py-2 font-semibold text-white disabled:opacity-50">{actionBusy === order._id ? 'Updating…' : 'Confirm received'}</button>}
                 {filterRole === 'buyer' && order.status === 'delivered' && (
-                  <button type="button" onClick={() => setReviewOrderId(order._id)} className="flex-1 bg-yellow-500 hover:bg-yellow-600 text-white py-2 rounded-lg font-semibold transition">Leave Review</button>
+                  <button type="button" onClick={() => { setReviewType('product'); setReviewOrderId(order._id) }} className="flex-1 bg-yellow-500 hover:bg-yellow-600 text-white py-2 rounded-lg font-semibold transition">Leave Review</button>
                 )}
               </div>
               {reviewOrderId === order._id && <form onSubmit={submitReview} className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
                 <h4 className="font-bold text-gray-900">How was this order?</h4>
+                <label className="mt-3 block text-sm font-semibold">Review about
+                  <select value={reviewType} onChange={event => setReviewType(event.target.value)} className="form-control mt-1 max-w-xs">
+                    <option value="product">Produce quality</option>
+                    <option value="seller">Seller experience</option>
+                    {order.deliveryRequest?.transporter && <option value="transporter">Transporter experience</option>}
+                  </select>
+                </label>
                 <label className="mt-3 block text-sm font-semibold">Rating
                   <select value={reviewRating} onChange={event => setReviewRating(Number(event.target.value))} className="form-control max-w-32"><option value="5">5 stars</option><option value="4">4 stars</option><option value="3">3 stars</option><option value="2">2 stars</option><option value="1">1 star</option></select>
                 </label>

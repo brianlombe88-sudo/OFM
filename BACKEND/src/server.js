@@ -4,6 +4,7 @@ const cors = require('cors');
 require('dotenv').config();
 
 const app = express();
+app.set('trust proxy', 1);
 
 if (!process.env.JWT_SECRET) {
   console.error('❌ JWT_SECRET is not configured');
@@ -51,17 +52,22 @@ app.use(cors());
 // Product photos are compressed in the browser and stored with the product.
 app.use(express.json({ limit: '8mb' }));
 
+// Monitor high-volume mutations across authenticated and public marketplace APIs.
+const { recordMutationActivity } = require('./services/securityMonitor');
+app.use('/api', (req, res, next) => { recordMutationActivity(req); next(); });
+
 // Public community counts (active accounts only)
 app.get('/api/community/stats', async (req, res) => {
   try {
     const User = require('./models/User');
-    const [farmers, buyers, transporters] = await Promise.all([
+    const [farmers, marketeers, buyers, transporters] = await Promise.all([
       User.countDocuments({ role: 'farmer', isActive: true }),
+      User.countDocuments({ role: 'marketeer', isActive: true }),
       User.countDocuments({ role: 'buyer', isActive: true }),
       User.countDocuments({ role: 'transporter', isActive: true })
     ]);
     res.set('Cache-Control', 'public, max-age=60');
-    res.json({ stats: { farmers, buyers, transporters } });
+    res.json({ stats: { farmers, marketeers, buyers, transporters } });
   } catch (error) {
     res.status(500).json({ message: 'Community statistics are temporarily unavailable.' });
   }
@@ -78,11 +84,16 @@ app.get('/health', (req, res) => {
 
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/products', require('./routes/products'));
+app.use('/api/market-prices', require('./routes/marketPrices'));
+app.use('/api/offers', require('./routes/offers'));
+app.use('/api/storage', require('./routes/storage'));
 app.use('/api/cart', require('./routes/cart'));
 app.use('/api/orders', require('./routes/orders'));
+app.use('/api/notifications', require('./routes/notifications'));
 app.use('/api/delivery', require('./routes/delivery'));
 app.use('/api/review', require('./routes/review'));
 app.use('/api/admin', require('./routes/admin'));
+app.use('/api/admin/security', require('./routes/adminSecurity'));
 app.use('/api/users', require('./routes/users'));
 app.use('/api/analytics', require('./routes/analytics'));
 

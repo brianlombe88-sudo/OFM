@@ -4,6 +4,45 @@ const { getJwtSecret } = require('../services/jwtSecret');
 const User = require('../models/User');
 const Product = require('../models/Product');
 
+const getCommunityDirectory = async (req, res) => {
+  try {
+    const role = String(req.params.role || '').toLowerCase();
+    if (!['farmer', 'marketeer', 'buyer', 'transporter'].includes(role)) {
+      return res.status(400).json({ message: 'Invalid community directory.' });
+    }
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(60, Math.max(1, Number.parseInt(req.query.limit, 10) || 30));
+    const query = String(req.query.q || '').trim().slice(0, 80);
+    const filter = { role, isActive: true };
+    if (query) {
+      const escaped = query.split('').map(character => '.*+?^${}()|[]\\'.includes(character) ? '\\' + character : character).join('');
+      filter.$or = [
+        { name: { $regex: escaped, $options: 'i' } },
+        { 'location.town': { $regex: escaped, $options: 'i' } },
+        { 'location.district': { $regex: escaped, $options: 'i' } },
+        { 'location.province': { $regex: escaped, $options: 'i' } }
+      ];
+    }
+    const [users, total] = await Promise.all([
+      User.find(filter)
+        .select('name role location rating completedTransactions profilePhoto bio isIdVerified isFarmVerified isTopSeller lastSeenAt createdAt')
+        .sort({ lastSeenAt: -1, createdAt: -1 })
+        .skip((page - 1) * limit).limit(limit).lean(),
+      User.countDocuments(filter)
+    ]);
+    const onlineCutoff = Date.now() - 5 * 60 * 1000;
+    const members = users.map(user => ({
+      ...user,
+      isOnline: Boolean(user.lastSeenAt && new Date(user.lastSeenAt).getTime() >= onlineCutoff)
+    }));
+    res.set('Cache-Control', 'private, no-store');
+    res.json({ users: members, total, page, limit });
+  } catch (error) {
+    console.error('Get community directory failed', error);
+    res.status(500).json({ message: 'Unable to load the community directory.' });
+  }
+};
+
 const getPublicProfile = async (req, res) => {
   try {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(400).json({ message: 'Invalid profile id' });
@@ -75,4 +114,4 @@ const toggleProductLike = async (req, res) => {
   }
 };
 
-module.exports = { getPublicProfile, toggleFollow, toggleProductLike };
+module.exports = { getPublicProfile, getCommunityDirectory, toggleFollow, toggleProductLike };
