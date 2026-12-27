@@ -399,7 +399,9 @@ export async function getAdminProducts(token, page = 1) {
 
 // Public community counts for the marketplace landing page
 export async function getCommunityStats() {
-  return fetchReadJson(`${API_URL}/api/community/stats`)
+  const data = await fetchReadJson(`${API_URL}/api/community/stats`)
+  if (data.message && !data.stats) throw new Error(data.message)
+  return data
 }
 
 export async function trackAnalyticsEvent(event) {
