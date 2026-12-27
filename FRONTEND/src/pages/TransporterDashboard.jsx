@@ -27,7 +27,7 @@ export default function TransporterDashboard() {
     setError('')
     try {
       const [jobData, deliveryData] = await Promise.all([
-        getAvailableDeliveryJobs({ limit: 30 }),
+        getAvailableDeliveryJobs({ limit: 30 }, token),
         getMyDeliveries(token)
       ])
       if (jobData.message || deliveryData.message) throw new Error(jobData.message || deliveryData.message)
@@ -72,7 +72,13 @@ export default function TransporterDashboard() {
     setWorkingId(delivery._id)
     setError('')
     try {
-      const result = await updateDeliveryStatus(delivery._id, status, token)
+      let proof = {}
+      if (status === 'delivered') {
+        const receivedBy = window.prompt('Who received this delivery? Enter their name.')
+        if (!receivedBy || receivedBy.trim().length < 2) throw new Error('A receiver name is required to complete delivery.')
+        proof = { receivedBy: receivedBy.trim() }
+      }
+      const result = await updateDeliveryStatus(delivery._id, status, token, proof)
       if (!result.job) throw new Error(result.message || 'Could not update delivery status.')
       await load()
     } catch (requestError) {
