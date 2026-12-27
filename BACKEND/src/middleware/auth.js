@@ -16,6 +16,15 @@ const auth = async (req, res, next) => {
     if (!user || !user.isActive) return res.status(401).json({ message: 'Invalid authentication' });
     
     req.user = user;
+    // Record authenticated activity at most once every two minutes.
+    const presenceWindow = 2 * 60 * 1000;
+    if (!user.lastSeenAt || Date.now() - new Date(user.lastSeenAt).getTime() > presenceWindow) {
+      const lastSeenAt = new Date();
+      user.lastSeenAt = lastSeenAt;
+      User.updateOne({ _id: user._id }, { $set: { lastSeenAt } }).catch(error => {
+        console.warn('Unable to update user presence:', error.message);
+      });
+    }
     next();
   } catch (error) {
     if (error.code === 'JWT_SECRET_MISSING') {
