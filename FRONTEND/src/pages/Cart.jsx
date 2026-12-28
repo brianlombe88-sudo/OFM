@@ -1,272 +1,206 @@
-import React, { useState, useEffect } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
-import { getCart, removeFromCart, updateCartItem, clearCart, checkout as apiCheckout, addToCart } from '../api'
+import { getCart, removeFromCart, updateCartItem, clearCart, checkout as apiCheckout } from '../api'
 import { formatCurrency, getProductCurrency } from '../utils/currency'
 
 export default function Cart() {
   const navigate = useNavigate()
+  const token = localStorage.getItem('fm_token')
   const [cart, setCart] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+  const [actionError, setActionError] = useState('')
   const [checking, setChecking] = useState(false)
+  const [busyItem, setBusyItem] = useState('')
   const [deliveryMethod, setDeliveryMethod] = useState('pickup')
   const [deliveryAddress, setDeliveryAddress] = useState('')
-  const [paymentMethod, setPaymentMethod] = useState('cash_on_pickup')
-
-  const token = localStorage.getItem('fm_token')
 
   useEffect(() => {
     if (!token) {
       navigate('/login')
-    } else {
-      loadCart()
-    }
-  }, [token, navigate])
-
-  const loadCart = async () => {
-    try {
-      const data = await getCart(token)
-      setCart(data.cart?.items || [])
-    } catch (error) {
-      console.error('Failed to load cart:', error)
-    }
-    setLoading(false)
-  }
-
-  const handleRemoveFromCart = async (productId) => {
-    try {
-      const res = await removeFromCart(productId, token)
-      if (res.cart) {
-        setCart(res.cart.items)
-      }
-    } catch (error) {
-      alert('Failed to remove from cart')
-    }
-  }
-
-  const handleUpdateQuantity = async (productId, newQty) => {
-    if (newQty < 1) return
-    try {
-      const res = await updateCartItem(productId, newQty, token)
-      if (res.cart) {
-        setCart(res.cart.items)
-      }
-    } catch (error) {
-      alert('Failed to update quantity')
-    }
-  }
-
-  const handleCheckout = async () => {
-    if (cart.length === 0) {
-      alert('Your cart is empty')
       return
     }
+    let active = true
+    getCart(token)
+      .then(data => {
+        if (!active) return
+        if (data.message && !data.cart) throw new Error(data.message)
+        setCart(data.cart?.items || [])
+        setLoadError('')
+      })
+      .catch(error => {
+        if (active) setLoadError(error.message || 'Your cart could not be loaded.')
+      })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [token, navigate])
 
+  const currencyTotals = useMemo(() => cart.reduce((groups, item) => {
+    if (!item.product) return groups
+    const currency = getProductCurrency(item.product)
+    const subtotal = Number(item.product.price || 0) * Number(item.quantity || 0)
+    groups.set(currency, (groups.get(currency) || 0) + subtotal)
+    return groups
+  }, new Map()), [cart])
+
+  const itemCount = cart.reduce((sum, item) => sum + Number(item.quantity || 0), 0)
+
+  async function changeItem(productId, action) {
+    setBusyItem(productId)
+    setActionError('')
+    try {
+      const result = action === 'remove'
+        ? await removeFromCart(productId, token)
+        : await updateCartItem(productId, action, token)
+      if (!result.cart) throw new Error(result.message || 'Your cart could not be updated.')
+      setCart(result.cart.items || [])
+    } catch (error) {
+      setActionError(error.message || 'Your cart could not be updated. Please try again.')
+    } finally {
+      setBusyItem('')
+    }
+  }
+
+  async function handleCheckout(event) {
+    event.preventDefault()
+    if (!cart.length || checking) return
     if (deliveryMethod === 'delivery' && !deliveryAddress.trim()) {
-      alert('Please enter a delivery address')
+      setActionError('Enter the delivery address before continuing.')
+      return
+    }
+    const unavailable = cart.some(item => !item.product || Number(item.quantity) > Number(item.product.quantity))
+    if (unavailable) {
+      setActionError('One or more items are no longer available in the requested quantity. Remove or adjust them before checkout.')
       return
     }
 
     setChecking(true)
+    setActionError('')
     try {
-      const items = cart.map(item => ({
-        productId: item.product._id,
-        quantity: item.quantity
-      }))
-
-      const res = await apiCheckout(items, deliveryMethod, deliveryAddress, paymentMethod, token)
-      if (res.orders) {
-        alert('Order requests placed. Payment has not been collected. Check Orders for seller updates.')
-        await clearCart(token)
-        navigate('/orders')
-      } else {
-        alert(res.message || 'Checkout failed')
+      const items = cart.map(item => ({ productId: item.product._id, quantity: item.quantity }))
+      const result = await apiCheckout(
+        items,
+        deliveryMethod,
+        deliveryAddress.trim(),
+        deliveryMethod === 'delivery' ? 'cash_on_delivery' : 'cash_on_pickup',
+        token
+      )
+      if (!Array.isArray(result.orders) || !result.orders.length) {
+        throw new Error(result.message || 'Checkout could not be completed.')
       }
+      // Order creation is the primary action. A cart-clear failure must not
+      // make the buyer repeat checkout and accidentally create duplicate orders.
+      try { await clearCart(token) } catch { /* Orders were already created. */ }
+      navigate('/orders', { state: { checkoutComplete: true, orderCount: result.orders.length } })
     } catch (error) {
-      alert('Checkout failed: ' + error.message)
+      setActionError(error.message || 'Checkout failed. Your cart has been kept so you can try again.')
+    } finally {
+      setChecking(false)
     }
-    setChecking(false)
   }
 
-  if (loading) return <p className="text-center py-8">Loading cart...</p>
-  if (!token) return <p className="text-center py-8">Please log in to view your cart</p>
-
-  const currencyTotals = cart.reduce((groups, item) => {
-    if (!item.product) return groups
-    const currency = getProductCurrency(item.product)
-    const lineSubtotal = Number(item.product.price) * Number(item.quantity)
-    const platformFee = Math.round(lineSubtotal * 0.01)
-    const deliveryFee = deliveryMethod === 'delivery' ? 50 : 0
-    const deliveryFeeTax = Math.round(deliveryFee * 0.01)
-    const current = groups.get(currency) || { subtotal: 0, platformFee: 0, deliveryFee: 0, total: 0 }
-    current.subtotal += lineSubtotal
-    current.platformFee += platformFee
-    current.deliveryFee += deliveryFee + deliveryFeeTax
-    current.total += lineSubtotal + platformFee + deliveryFee + deliveryFeeTax
-    groups.set(currency, current)
-    return groups
-  }, new Map())
+  if (!token) return null
+  if (loading) return <div className="page-shell"><div className="dashboard-loading">Loading your cart…</div></div>
+  if (loadError) return <div className="page-shell cart-page"><div className="catalog-state" role="alert"><strong>Your cart is temporarily unavailable.</strong><p>{loadError}</p><button type="button" className="btn-secondary" onClick={() => window.location.reload()}>Try again</button></div></div>
 
   return (
     <div className="page-shell cart-page">
-      <header className="cart-page-heading"><p className="section-kicker">Your selected produce</p><h1 className="display-heading text-4xl sm:text-5xl">Shopping cart</h1><p>Review quantities, delivery preferences and totals before placing your order.</p></header>
+      <header className="cart-page-heading">
+        <p className="section-kicker">Your selected produce</p>
+        <h1 className="display-heading text-4xl sm:text-5xl">Shopping cart</h1>
+        <p>Check your produce and quantities before sending order requests to sellers.</p>
+      </header>
 
-      <div className="cart-layout grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Cart Items */}
-        <div className="lg:col-span-2">
-          {cart.length === 0 ? (
-            <div className="cart-empty-state bg-white p-8 rounded-lg shadow-md text-center">
-              <p className="text-gray-600 mb-4">Your cart is empty</p>
-              <Link to="/market" className="text-green-600 font-semibold hover:underline">
-                Continue Shopping →
-              </Link>
+      {actionError && <p className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950" role="alert">{actionError}</p>}
+
+      {!cart.length ? (
+        <section className="cart-empty-state rounded-2xl border border-gray-200 bg-white p-10 text-center">
+          <h2 className="text-xl font-bold text-gray-900">Your cart is empty</h2>
+          <p className="my-3 text-gray-600">Find fresh produce from OFM sellers and add it here.</p>
+          <Link to="/market" className="btn-primary inline-flex">Explore marketplace</Link>
+        </section>
+      ) : (
+        <form onSubmit={handleCheckout} className="cart-layout grid grid-cols-1 gap-7 lg:grid-cols-3">
+          <section className="space-y-3 lg:col-span-2" aria-label="Cart items">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold text-gray-900">Selected items</h2>
+              <span className="text-sm text-gray-500">{itemCount} {itemCount === 1 ? 'unit' : 'units'}</span>
             </div>
-          ) : (
-            <div className="space-y-4">
-              {cart.map((item) => (
-                <div key={item.product._id} className="cart-item-card bg-white p-6 rounded-lg shadow-md">
-                  <div className="flex gap-4">
-                    {/* Product Image */}
-                    {item.product.images?.[0]
-                      ? <img src={item.product.images[0]} alt={item.product.title} className="h-20 w-20 flex-shrink-0 rounded-lg object-cover" />
-                      : <div className="flex h-20 w-20 flex-shrink-0 items-center justify-center rounded-lg bg-green-50 font-serif text-green-800">OFM</div>}
-
-                    {/* Product Details */}
-                    <div className="flex-1">
-                      <h3 className="font-bold text-lg">{item.product.title}</h3>
-                      <p className="text-gray-600 text-sm mb-2">{item.product.category}</p>
-                      <p className="text-gray-600 text-sm">
-                        {formatCurrency(item.product.price, getProductCurrency(item.product))} × {item.quantity} = <span className="font-bold">{formatCurrency(item.product.price * item.quantity, getProductCurrency(item.product))}</span>
-                      </p>
-                    </div>
-
-                    {/* Quantity Controls */}
-                    <div className="flex flex-col items-end justify-between">
-                      <button
-                        onClick={() => handleRemoveFromCart(item.product._id)}
-                        className="text-red-600 hover:text-red-800 font-semibold text-sm"
-                      >
-                        ✕ Remove
-                      </button>
-                      <div className="flex items-center gap-2 mt-2">
-                        <button
-                          onClick={() => handleUpdateQuantity(item.product._id, item.quantity - 1)}
-                          className="px-2 py-1 bg-gray-200 hover:bg-gray-300 rounded"
-                        >
-                          −
-                        </button>
-                        <span className="px-3 py-1 bg-gray-100 rounded min-w-10 text-center">
-                          {item.quantity}
-                        </span>
-                        <button
-                          onClick={() => handleUpdateQuantity(item.product._id, item.quantity + 1)}
-                          className="px-2 py-1 bg-gray-200 hover:bg-gray-300 rounded"
-                        >
-                          +
-                        </button>
-                      </div>
+            {cart.map((item, index) => {
+              const product = item.product
+              const productId = product?._id || item._id || String(index)
+              const currency = product ? getProductCurrency(product) : 'NGN'
+              const lineTotal = product ? Number(product.price || 0) * Number(item.quantity || 0) : 0
+              const minimum = Number(product?.minQuantity || 1)
+              const maximum = Number(product?.quantity || 0)
+              return (
+                <article key={productId} className="cart-item-card flex gap-4 rounded-2xl border border-gray-200 bg-white p-4 sm:p-5">
+                  {product?.images?.[0]
+                    ? <img src={product.images[0]} alt={product.title || 'Produce'} className="h-24 w-24 shrink-0 rounded-xl object-cover sm:h-28 sm:w-28" />
+                    : <div className="grid h-24 w-24 shrink-0 place-items-center rounded-xl bg-green-50 font-serif text-green-800 sm:h-28 sm:w-28">OFM</div>}
+                  <div className="min-w-0 flex-1">
+                    {product ? <>
+                      <Link to={`/product/${product._id}`} className="font-bold text-gray-900 hover:text-green-800">{product.title}</Link>
+                      <p className="mt-1 text-sm text-gray-500">{product.category || 'Farm produce'} · {product.unit || 'unit'}</p>
+                      <p className="mt-2 text-sm text-gray-700">{formatCurrency(product.price, currency)} each</p>
+                      <p className="mt-1 font-bold text-green-900">{formatCurrency(lineTotal, currency)}</p>
+                      {maximum < Number(item.quantity) && <p className="mt-2 text-xs font-semibold text-red-700">Only {maximum} currently available. Adjust quantity.</p>}
+                    </> : <p className="font-semibold text-red-700">This listing is no longer available. Remove it to continue.</p>}
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <button type="button" aria-label={`Decrease quantity of ${product?.title || 'item'}`} disabled={!product || busyItem === productId || Number(item.quantity) <= minimum} onClick={() => changeItem(productId, Number(item.quantity) - 1)} className="grid h-9 w-9 place-items-center rounded-lg border border-gray-200 font-bold disabled:opacity-40">−</button>
+                      <span className="min-w-8 text-center text-sm font-semibold" aria-live="polite">{item.quantity}</span>
+                      <button type="button" aria-label={`Increase quantity of ${product?.title || 'item'}`} disabled={!product || busyItem === productId || Number(item.quantity) >= maximum} onClick={() => changeItem(productId, Number(item.quantity) + 1)} className="grid h-9 w-9 place-items-center rounded-lg border border-gray-200 font-bold disabled:opacity-40">+</button>
+                      <button type="button" disabled={busyItem === productId} onClick={() => changeItem(productId, 'remove')} className="ml-auto text-sm font-semibold text-red-700 hover:text-red-900 disabled:opacity-50">{busyItem === productId ? 'Updating…' : 'Remove'}</button>
                     </div>
                   </div>
+                </article>
+              )
+            })}
+            <Link to="/market" className="inline-flex pt-2 text-sm font-semibold text-green-800 hover:underline">← Continue shopping</Link>
+          </section>
+
+          <aside className="cart-summary h-fit rounded-2xl border border-gray-200 bg-white p-5 sm:p-6 lg:sticky lg:top-24">
+            <h2 className="text-xl font-bold text-gray-900">Order summary</h2>
+            <div className="my-5 space-y-4 border-b border-gray-100 pb-5">
+              <fieldset>
+                <legend className="mb-3 text-sm font-semibold text-gray-800">How would you like to receive your order?</legend>
+                <label className="mb-3 flex cursor-pointer items-start gap-3 text-sm">
+                  <input type="radio" name="deliveryMethod" value="pickup" checked={deliveryMethod === 'pickup'} onChange={() => setDeliveryMethod('pickup')} className="mt-1" />
+                  <span><strong className="block">Collect at the market</strong><span className="text-gray-500">Arrange collection with the seller.</span></span>
+                </label>
+                <label className="flex cursor-pointer items-start gap-3 text-sm">
+                  <input type="radio" name="deliveryMethod" value="delivery" checked={deliveryMethod === 'delivery'} onChange={() => setDeliveryMethod('delivery')} className="mt-1" />
+                  <span><strong className="block">Request delivery</strong><span className="text-gray-500">A transporter can be arranged after seller dispatch.</span></span>
+                </label>
+              </fieldset>
+              {deliveryMethod === 'delivery' && <label className="grid gap-2 text-sm font-semibold text-gray-800">Delivery address
+                <textarea value={deliveryAddress} onChange={event => setDeliveryAddress(event.target.value)} maxLength={500} required rows={3} placeholder="Enter the full delivery location" className="w-full rounded-lg border border-gray-300 p-3 font-normal" />
+              </label>}
+            </div>
+
+            <div className="space-y-4 border-b border-gray-100 pb-5">
+              <p className="text-sm font-semibold text-gray-800">Items by original listing currency</p>
+              {[...currencyTotals.entries()].map(([currency, subtotal]) => (
+                <div key={currency} className="flex items-center justify-between gap-3 text-sm">
+                  <span className="text-gray-600">{currency} subtotal</span>
+                  <strong className="text-gray-900">{formatCurrency(subtotal, currency)}</strong>
                 </div>
               ))}
-            </div>
-          )}
-        </div>
-
-        {/* Checkout Summary */}
-        <div className="lg:col-span-1">
-          <div className="cart-summary bg-white p-6 rounded-lg shadow-md sticky top-4">
-            <h3 className="text-2xl font-bold mb-6">Order Summary</h3>
-
-            {/* Delivery Method */}
-            <div className="mb-6 pb-6 border-b">
-              <label className="block font-semibold mb-3">Delivery Method</label>
-              <div className="space-y-3">
-                <label className="flex items-center gap-3 cursor-pointer">
-                  <input
-                    type="radio"
-                    value="pickup"
-                    checked={deliveryMethod === 'pickup'}
-                    onChange={(e) => { setDeliveryMethod(e.target.value); setPaymentMethod(e.target.value === 'delivery' ? 'cash_on_delivery' : 'cash_on_pickup') }}
-                    className="w-4 h-4"
-                  />
-                  <span>Pickup at Market</span>
-                </label>
-                <label className="flex items-center gap-3 cursor-pointer">
-                  <input
-                    type="radio"
-                    value="delivery"
-                    checked={deliveryMethod === 'delivery'}
-                    onChange={(e) => setDeliveryMethod(e.target.value)}
-                    className="w-4 h-4"
-                  />
-                  <span>Delivery to Address</span>
-                </label>
-              </div>
+              <p className="text-xs leading-5 text-gray-500">Currencies are kept separate. OFM does not convert seller prices. The platform fee and final order total are calculated when each order request is created. A transporter quote is required before a delivery fee can be charged.</p>
             </div>
 
-            {/* Delivery Address */}
-            {deliveryMethod === 'delivery' && (
-              <div className="mb-6 pb-6 border-b">
-                <label className="block font-semibold mb-2">Delivery Address</label>
-                <textarea
-                  value={deliveryAddress}
-                  onChange={(e) => setDeliveryAddress(e.target.value)}
-                  placeholder="Enter full delivery address"
-                  className="w-full border rounded-lg px-3 py-2 text-sm"
-                  rows={3}
-                />
-              </div>
-            )}
-
-            <div className="mb-6 pb-6 border-b">
-              <label className="block font-semibold mb-3">Payment method</label>
-              <div className="space-y-3">
-                <label className="flex items-center gap-3 cursor-pointer">
-                  <input type="radio" name="paymentMethod" value={deliveryMethod === 'delivery' ? 'cash_on_delivery' : 'cash_on_pickup'}
-                    checked={paymentMethod === (deliveryMethod === 'delivery' ? 'cash_on_delivery' : 'cash_on_pickup')}
-                    onChange={event => setPaymentMethod(event.target.value)} className="w-4 h-4"/>
-                  <span>{deliveryMethod === 'delivery' ? 'Cash on delivery' : 'Cash on pickup'}</span>
-                </label>
-              </div>
-              <p className="mt-2 text-xs text-gray-500">Online Mobile Money and bank payments will appear when a verified payment provider is connected. No payment is taken at this step.</p>
+            <div className="py-5">
+              <p className="text-sm font-semibold text-gray-800">Payment arrangement</p>
+              <p className="mt-1 text-sm text-gray-600">{deliveryMethod === 'delivery' ? 'Cash on delivery' : 'Cash on pickup'}</p>
+              <p className="mt-1 text-xs leading-5 text-gray-500">No online payment is taken. Payment remains outstanding until you arrange it with the seller.</p>
             </div>
-
-            {/* Pricing */}
-            <div className="mb-6 space-y-4 border-b pb-6 text-sm">
-              {[...currencyTotals.entries()].map(([currency, totals]) => (
-                <div key={currency} className="space-y-2">
-                  <p className="font-bold text-gray-800">{currency} order summary</p>
-                  <div className="flex justify-between"><span className="text-gray-600">Subtotal</span><span>{formatCurrency(totals.subtotal, currency)}</span></div>
-                  <div className="flex justify-between"><span className="text-gray-600">Platform fee</span><span>{formatCurrency(totals.platformFee, currency)}</span></div>
-                  {deliveryMethod === 'delivery' && <div className="flex justify-between"><span className="text-gray-600">Delivery & fee</span><span>{formatCurrency(totals.deliveryFee, currency)}</span></div>}
-                  <div className="flex justify-between border-t pt-2 font-bold"><span>Total · {currency}</span><span>{formatCurrency(totals.total, currency)}</span></div>
-                </div>
-              ))}
-              <p className="text-xs text-gray-500">Each currency is shown separately. No exchange conversion is applied.</p>
-            </div>
-
-            {/* Total */}
-            <div className="mb-6">
-              <div className="mb-6"><span className="text-xl font-bold">Totals by currency</span></div>
-
-              <button
-                onClick={handleCheckout}
-                disabled={cart.length === 0 || checking}
-                className="w-full bg-green-600 hover:bg-green-700 disabled:bg-gray-300 text-white font-bold py-3 rounded-lg transition"
-              >
-                {checking ? 'Processing...' : 'Proceed to Checkout'}
-              </button>
-            </div>
-
-            <Link
-              to="/market"
-              className="block text-center text-green-600 hover:text-green-800 font-semibold"
-            >
-              Continue Shopping
-            </Link>
-          </div>
-        </div>
-      </div>
+            <button type="submit" disabled={checking || cart.some(item => !item.product || Number(item.quantity) > Number(item.product.quantity))} className="btn-primary w-full justify-center disabled:cursor-not-allowed disabled:opacity-50">
+              {checking ? 'Placing order requests…' : 'Place order requests'}
+            </button>
+            <p className="mt-3 text-center text-xs leading-5 text-gray-500">Each seller receives a separate order request. You can follow progress from Orders.</p>
+          </aside>
+        </form>
+      )}
     </div>
   )
 }
