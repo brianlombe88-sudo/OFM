@@ -1,20 +1,15 @@
 const Order = require('../models/Order');
 const Transaction = require('../models/Transaction');
 const Product = require('../models/Product');
-const Notification = require('../models/Notification');
 const Dispute = require('../models/Dispute');
 const DeliveryRequest = require('../models/DeliveryRequest');
 const { canTransitionOrderStatus } = require('../services/orderState');
 const { calculateOrderTotals } = require('../services/commissionService');
 const mongoose = require('mongoose');
 const crypto = require('crypto');
+const { notify } = require('../services/notificationService');
 
 const ORDER_UNAVAILABLE_MESSAGE = 'Online payment is unavailable until a verified payment provider is configured. You can still place an order request using an available cash payment method.';
-
-async function notify(user, order, type, title, message) {
-  if (!user) return;
-  await Notification.create({ user, order: order?._id, type, title, message });
-}
 
 function validQuantity(value) {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 &&

@@ -33,3 +33,26 @@ test('order and delivery routes load with their authorization middleware', () =>
   assert.equal(typeof orderRoutes, 'function');
   assert.equal(typeof deliveryRoutes, 'function');
 });
+
+const { createBestEffortNotifier } = require('../src/services/notificationService');
+
+test('notification storage failure does not fail the core order or delivery operation', async () => {
+  let warningLogged = false;
+  const send = createBestEffortNotifier(
+    async () => { throw new Error('notification storage unavailable'); },
+    { warn: () => { warningLogged = true; } }
+  );
+
+  const result = await send({ user: 'buyer-1', type: 'order_status', title: 'Order update', message: 'Ready' });
+
+  assert.equal(result, false);
+  assert.equal(warningLogged, true);
+});
+
+test('notification service safely skips messages without a recipient', async () => {
+  let createCalls = 0;
+  const send = createBestEffortNotifier(async () => { createCalls += 1; });
+
+  assert.equal(await send({ type: 'order_status' }), false);
+  assert.equal(createCalls, 0);
+});
