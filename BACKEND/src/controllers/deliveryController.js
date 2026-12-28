@@ -1,6 +1,5 @@
 const DeliveryRequest = require('../models/DeliveryRequest');
 const Order = require('../models/Order');
-const Notification = require('../models/Notification');
 const mongoose = require('mongoose');
 
 const NEXT_DELIVERY_STATUSES = Object.freeze({
@@ -9,13 +8,7 @@ const NEXT_DELIVERY_STATUSES = Object.freeze({
   intransit: 'delivered'
 });
 
-async function notifyOrderParties(order, type, title, message, transporter) {
-  if (!order) return;
-  const recipients = [order.buyer, order.seller, transporter].filter(Boolean);
-  await Promise.all([...new Set(recipients.map(String))].map(user =>
-    Notification.create({ user, order: order._id, type, title, message })
-  ));
-}
+const { notifyOrderParties } = require('../services/notificationService');
 
 async function advanceDelivery(req, deliveryRequestId, nextStatus, proof = {}) {
   if (!mongoose.Types.ObjectId.isValid(deliveryRequestId)) {
