@@ -47,3 +47,10 @@
 
 
 Backend dependency upgrades are being verified against the full backend test suite; the repaired npm lockfile will be committed before merge so deployments install the same audited versions.
+
+
+## Current implementation status
+- Phase 10A API and frontend security controls are implemented on the feature branch.
+- Backend dependencies have been upgraded to Mongoose 9 and MongoDB Node driver 7.10.x; the Mongoose 9 password hook compatibility change is included.
+- The repaired backend package lockfile is committed. CI now uses deterministic `npm ci` and audits both backend and frontend dependencies.
+- Vercel WAF has a live reconnaissance-path rule in **log-only** mode, and selected managed rule groups are also in log-only mode. No deny or challenge action is enabled. This WAF protects the Vercel-hosted frontend only, not direct requests to the Render API.
