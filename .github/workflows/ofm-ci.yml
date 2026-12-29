@@ -1,12 +1,19 @@
 name: OFM branch verification
 
 on:
-  push:
-    branches:
-      - redesign/ofm-premium-mobile-2026-12
   pull_request:
     branches:
       - main
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ofm-verification-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   verify:
@@ -14,6 +21,7 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -22,15 +30,19 @@ jobs:
           cache-dependency-path: |
             BACKEND/package-lock.json
             FRONTEND/package-lock.json
-      - name: Install backend dependencies
-        run: npm install
+
+      - name: Install backend dependencies from lockfile
+        run: npm ci
         working-directory: BACKEND
-      - name: Run backend tests
+
+      - name: Run backend test suite
         run: npm test
         working-directory: BACKEND
-      - name: Install frontend dependencies
+
+      - name: Install frontend dependencies from lockfile
         run: npm ci
         working-directory: FRONTEND
+
       - name: Build frontend
         run: npm run build
         working-directory: FRONTEND
