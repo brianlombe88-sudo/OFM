@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { getOrder, openOrderDispute } from '../api'
 import { formatCurrency } from '../utils/currency'
+import OrderTimeline from '../components/OrderTimeline'
 
 function currentRole() {
   try { return JSON.parse(localStorage.getItem('fm_user') || 'null')?.role || '' }
@@ -15,27 +16,47 @@ export default function OrderDetailView() {
   const [order, setOrder] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
+  const [refreshError, setRefreshError] = useState('')
+  const [lastUpdated, setLastUpdated] = useState(null)
   const [disputeReason, setDisputeReason] = useState('damaged_goods')
   const [disputeDescription, setDisputeDescription] = useState('')
   const [disputeBusy, setDisputeBusy] = useState(false)
   const [disputeMessage, setDisputeMessage] = useState('')
+
+  const loadOrder = useCallback(async (initial = false) => {
+    if (initial) setLoading(true)
+    try {
+      const result = await getOrder(id, token)
+      if (!result.order) throw new Error(result.message || 'Order details could not be loaded.')
+      setOrder(result.order)
+      setError('')
+      setRefreshError('')
+      setLastUpdated(new Date())
+    } catch (requestError) {
+      const message = requestError.message || 'Order details could not be loaded.'
+      if (initial) setError(message)
+      else setRefreshError(message)
+    } finally {
+      if (initial) setLoading(false)
+      setRefreshing(false)
+    }
+  }, [id, token])
 
   useEffect(() => {
     if (!token) {
       navigate('/login')
       return
     }
-    let active = true
-    getOrder(id, token).then(result => {
-      if (result.message) throw new Error(result.message)
-      if (active) setOrder(result.order)
-    }).catch(requestError => {
-      if (active) setError(requestError.message || 'Order details could not be loaded.')
-    }).finally(() => {
-      if (active) setLoading(false)
-    })
-    return () => { active = false }
-  }, [id, token, navigate])
+    loadOrder(true)
+    const interval = window.setInterval(() => loadOrder(false), 20000)
+    return () => window.clearInterval(interval)
+  }, [token, navigate, loadOrder])
+
+  function refreshOrder() {
+    setRefreshing(true)
+    loadOrder(false)
+  }
 
   if (loading) return <div className="page-shell order-detail-page"><div className="dashboard-loading">Loading order details…</div></div>
   if (error || !order) return <div className="page-shell"><div role="alert" className="catalog-state">{error || 'Order not found.'}<p><Link to="/orders" className="btn-secondary">Back to orders</Link></p></div></div>
@@ -60,10 +81,14 @@ export default function OrderDetailView() {
     <div className="page-shell">
       <Link to="/orders" className="mb-5 inline-flex font-semibold text-green-800 hover:underline">← Orders</Link>
       <header className="mb-6">
-        <p className="section-kicker">Order details</p>
-        <h1 className="display-heading text-4xl">Order #{String(order._id).slice(-8).toUpperCase()}</h1>
-        <p className="mt-2 text-gray-600">{order.createdAt ? new Date(order.createdAt).toLocaleString() : ''}</p>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div><p className="section-kicker">Order details</p><h1 className="display-heading text-4xl">Order #{String(order._id).slice(-8).toUpperCase()}</h1><p className="mt-2 text-gray-600">{order.createdAt ? new Date(order.createdAt).toLocaleString() : ''}</p></div>
+          <button type="button" onClick={refreshOrder} disabled={refreshing} className="btn-secondary">{refreshing ? 'Refreshing…' : 'Refresh progress'}</button>
+        </div>
+        {lastUpdated && <p className="mt-2 text-xs text-gray-500">Last checked {lastUpdated.toLocaleTimeString()}</p>}
+        {refreshError && <p role="status" className="mt-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Could not refresh the latest updates. Showing the last saved information. {refreshError}</p>}
       </header>
+      <OrderTimeline order={order} />
       <div className="order-detail-layout grid gap-5 lg:grid-cols-[1.2fr_.8fr]">
         <section className="dashboard-panel">
           <div className="flex items-start justify-between gap-3"><div><p className="section-kicker">Produce</p><h2>{order.product?.title || 'Farm order'}</h2></div><span className="status-pill">{order.status}</span></div>

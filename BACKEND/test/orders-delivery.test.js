@@ -56,3 +56,24 @@ test('notification service safely skips messages without a recipient', async () 
   assert.equal(await send({ type: 'order_status' }), false);
   assert.equal(createCalls, 0);
 });
+
+
+const {
+  getPreviousDeliveryStatus,
+  isAssignedTransporter
+} = require('../src/services/deliveryState');
+
+test('delivery progress only advances through the permitted sequence', () => {
+  assert.equal(getPreviousDeliveryStatus('pickedup'), 'accepted');
+  assert.equal(getPreviousDeliveryStatus('intransit'), 'pickedup');
+  assert.equal(getPreviousDeliveryStatus('delivered'), 'intransit');
+  assert.equal(getPreviousDeliveryStatus('requested'), null);
+  assert.equal(getPreviousDeliveryStatus('cancelled'), null);
+});
+
+test('delivery updates are restricted to the transporter assigned to the job', () => {
+  assert.equal(isAssignedTransporter('transporter-1', 'transporter-1'), true);
+  assert.equal(isAssignedTransporter('transporter-1', 'transporter-2'), false);
+  assert.equal(isAssignedTransporter(null, 'transporter-1'), false);
+  assert.equal(isAssignedTransporter('transporter-1', null), false);
+});

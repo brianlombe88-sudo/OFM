@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { getOrders, createReview, updateOrderStatus, confirmDelivery } from '../api'
 import { formatCurrency } from '../utils/currency'
@@ -7,6 +7,8 @@ export default function Orders() {
   const navigate = useNavigate()
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
+  const [loadError, setLoadError] = useState('')
   const [filterRole, setFilterRole] = useState('buyer')
   const [reviewOrderId, setReviewOrderId] = useState(null)
   const [reviewRating, setReviewRating] = useState(5)
@@ -18,23 +20,35 @@ export default function Orders() {
 
   const token = localStorage.getItem('fm_token')
 
+  const loadOrders = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true)
+    try {
+      const data = await getOrders(filterRole, token)
+      if (!Array.isArray(data.orders)) throw new Error(data.message || 'The orders response was incomplete.')
+      setOrders(data.orders)
+      setLoadError('')
+    } catch (error) {
+      console.error('Failed to load orders:', error)
+      setLoadError(error.message || 'Orders could not be refreshed. Please try again.')
+    } finally {
+      setLoading(false)
+      setRefreshing(false)
+    }
+  }, [filterRole, token])
+
   useEffect(() => {
     if (!token) {
       navigate('/login')
-    } else {
-      loadOrders()
+      return
     }
-  }, [token, navigate, filterRole])
+    loadOrders(false)
+    const interval = window.setInterval(() => loadOrders(true), 30000)
+    return () => window.clearInterval(interval)
+  }, [token, navigate, loadOrders])
 
-  const loadOrders = async () => {
-    setLoading(true)
-    try {
-      const data = await getOrders(filterRole, token)
-      setOrders(data.orders || [])
-    } catch (error) {
-      console.error('Failed to load orders:', error)
-    }
-    setLoading(false)
+  function refreshOrders() {
+    setRefreshing(true)
+    loadOrders(true)
   }
 
   async function submitReview(event) {
@@ -126,7 +140,8 @@ export default function Orders() {
 
   return (
     <div className="page-shell orders-page">
-      <header className="orders-page-heading"><p className="section-kicker">Your marketplace activity</p><h1 className="display-heading text-4xl sm:text-5xl">Orders & purchases</h1><p>Keep track of purchases and sales from one place.</p></header>
+      <header className="orders-page-heading flex flex-wrap items-end justify-between gap-3"><div><p className="section-kicker">Your marketplace activity</p><h1 className="display-heading text-4xl sm:text-5xl">Orders & purchases</h1><p>Keep track of purchases and sales from one place.</p></div><button type="button" onClick={refreshOrders} disabled={refreshing} className="btn-secondary">{refreshing ? 'Refreshing…' : 'Refresh orders'}</button></header>
+      {loadError && <div role="alert" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{loadError} <button type="button" onClick={refreshOrders} className="ml-1 font-semibold underline">Try again</button></div>}
 
       {/* Filter Tabs */}
       <div className="flex gap-4 mb-8 border-b">

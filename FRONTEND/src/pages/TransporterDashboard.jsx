@@ -145,6 +145,16 @@ export default function TransporterDashboard() {
                 {nextStatus[delivery.status]
                   ? <button type="button" className="btn-secondary" disabled={workingId === delivery._id} onClick={() => advance(delivery)}>{workingId === delivery._id ? 'Updating…' : actionLabel[delivery.status]}</button>
                   : delivery.proofOfDelivery?.receivedBy ? <span className="text-xs text-gray-600">Received by {delivery.proofOfDelivery.receivedBy}</span> : 'Complete'}
+                <details className="mt-2 min-w-48">
+                  <summary className="cursor-pointer text-xs font-semibold text-green-800">View delivery history</summary>
+                  {(delivery.events || []).length ? <ol className="mt-2 space-y-2">
+                    {delivery.events.map((event, index) => <li key={event._id || [event.status, event.at, index].join('-')} className="border-l-2 border-green-200 pl-2">
+                      <p className="text-xs font-semibold capitalize text-gray-800">{String(event.status || 'update').replaceAll('_', ' ')}</p>
+                      {event.note && <p className="text-xs text-gray-600">{event.note}</p>}
+                      {event.at && <time className="text-[11px] text-gray-500" dateTime={new Date(event.at).toISOString()}>{new Date(event.at).toLocaleString()}</time>}
+                    </li>)}
+                  </ol> : <p className="mt-2 text-xs text-gray-500">No delivery history recorded yet.</p>}
+                </details>
               </td>
             </tr>)}</tbody>
           </table>
