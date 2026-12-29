@@ -2,20 +2,14 @@ const DeliveryRequest = require('../models/DeliveryRequest');
 const Order = require('../models/Order');
 const mongoose = require('mongoose');
 
-const NEXT_DELIVERY_STATUSES = Object.freeze({
-  accepted: 'pickedup',
-  pickedup: 'intransit',
-  intransit: 'delivered'
-});
-
+const { getPreviousDeliveryStatus, isAssignedTransporter } = require('../services/deliveryState');
 const { notifyOrderParties } = require('../services/notificationService');
 
 async function advanceDelivery(req, deliveryRequestId, nextStatus, proof = {}) {
   if (!mongoose.Types.ObjectId.isValid(deliveryRequestId)) {
     return { status: 400, body: { message: 'Invalid delivery request id' } };
   }
-  const currentStatus = Object.keys(NEXT_DELIVERY_STATUSES)
-    .find(status => NEXT_DELIVERY_STATUSES[status] === nextStatus);
+  const currentStatus = getPreviousDeliveryStatus(nextStatus);
   if (!currentStatus) {
     return { status: 400, body: { message: 'Delivery status transition is not allowed' } };
   }
@@ -29,6 +23,9 @@ async function advanceDelivery(req, deliveryRequestId, nextStatus, proof = {}) {
   const filter = { _id: deliveryRequestId, status: currentStatus, transporter: req.user._id };
   const existing = await DeliveryRequest.findOne(filter).select('order estimatedFee transporter');
   if (!existing) return { status: 409, body: { message: 'Delivery status changed or this job is not assigned to you. Reload and try again.' } };
+  if (!isAssignedTransporter(existing.transporter, req.user._id)) {
+    return { status: 403, body: { message: 'Only the assigned transporter can update this delivery.' } };
+  }
 
   const updates = { status: nextStatus };
   if (nextStatus === 'delivered') {
