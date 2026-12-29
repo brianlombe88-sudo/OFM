@@ -88,7 +88,8 @@ app.use(cors({
   maxAge: 600
 }));
 // Only the Vercel edge gateway may reach marketplace API routes. Public / and /health stay available.
-app.use('/api', createGatewaySecretGuard());\napp.use('/api', apiRateLimit);
+app.use('/api', createGatewaySecretGuard());
+app.use('/api', apiRateLimit);
 app.use('/api/auth/login', loginRateLimit);
 app.use('/api/auth/register', registrationRateLimit);
 app.use('/api/auth/owner-setup', ownerSetupRateLimit);
