@@ -21,6 +21,7 @@ import Login from './pages/Login'
 import OwnerSetup from './pages/OwnerSetup'
 import Register from './pages/Register'
 import Nav from './components/Nav'
+import RoleGate from './components/RoleGate'
 
 export default function App() {
   return (
@@ -40,11 +41,11 @@ export default function App() {
           <Route path="/cart" element={<Cart />} />
           <Route path="/orders" element={<Orders />} />
           <Route path="/order/:id" element={<OrderDetailView />} />
-          <Route path="/seller-dashboard" element={<SellerDashboard />} />
-          <Route path="/buyer-dashboard" element={<BuyerDashboard />} />
-          <Route path="/transporter-dashboard" element={<TransporterDashboard />} />
-          <Route path="/admin-dashboard" element={<AdminDashboard />} />
-          <Route path="/admin-control" element={<AdminControlCentre />} />
+          <Route path="/seller-dashboard" element={<RoleGate allowedRoles={['farmer', 'marketeer', 'admin']}><SellerDashboard /></RoleGate>} />
+          <Route path="/buyer-dashboard" element={<RoleGate allowedRoles={['buyer']}><BuyerDashboard /></RoleGate>} />
+          <Route path="/transporter-dashboard" element={<RoleGate allowedRoles={['transporter']}><TransporterDashboard /></RoleGate>} />
+          <Route path="/admin-dashboard" element={<RoleGate allowedRoles={['admin']}><AdminDashboard /></RoleGate>} />
+          <Route path="/admin-control" element={<RoleGate allowedRoles={['admin']}><AdminControlCentre /></RoleGate>} />
           <Route path="/login" element={<Login />} />
           <Route path="/owner-setup" element={<OwnerSetup />} />
           <Route path="/register" element={<Register />} />

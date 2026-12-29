@@ -158,7 +158,8 @@ export async function getMe(token) {
   const res = await fetch(`${API_URL}/api/auth/me`, {
     headers: { Authorization: `Bearer ${token}` }
   })
-  return parseApiResponse(res);
+  const data = await parseApiResponse(res)
+  return { ...data, statusCode: res.status }
 }
 
 export async function updateProfile(profile, token) {
