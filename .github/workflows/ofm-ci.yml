@@ -32,16 +32,7 @@ jobs:
             FRONTEND/package-lock.json
 
       - name: Install backend dependencies
-        run: npm install --no-audit --no-fund
-        working-directory: BACKEND
-
-      - name: Apply compatible backend dependency security updates
-        run: npm audit fix --no-fund
-        working-directory: BACKEND
-
-      - name: Export repaired backend lockfile for secure lockfile commit
-        if: github.event_name == 'pull_request'
-        run: node -e "process.stdout.write('OFM_LOCKFILE_BASE64=' + require('fs').readFileSync('package-lock.json').toString('base64') + '\\n')"
+        run: npm ci
         working-directory: BACKEND
 
       - name: Audit backend dependencies
