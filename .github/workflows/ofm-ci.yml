@@ -48,6 +48,7 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          echo "Phase 9: apply only compatible fixes from the npm audit report."
           npm audit fix --package-lock-only --ignore-scripts --no-fund
           if ! git diff --quiet -- package-lock.json; then
             git config user.name "github-actions[bot]"
