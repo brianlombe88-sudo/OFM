@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "Our Farm Market",
+  "short_name": "OFM",
+  "description": "Discover fresh produce listed directly by farmers and marketeers on Our Farm Market.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f7f5ed",
+  "theme_color": "#204532",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icons/ofm-mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
