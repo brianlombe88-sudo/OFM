@@ -63,12 +63,12 @@ const apiRateLimit = createRateLimiter({
 });
 const loginRateLimit = createRateLimiter({
   windowMs: 15 * 60 * 1000,
-  max: 10,
+  max: 30,
   message: 'Too many sign-in attempts. Please wait 15 minutes before trying again.'
 });
 const registrationRateLimit = createRateLimiter({
   windowMs: 60 * 60 * 1000,
-  max: 5,
+  max: 10,
   message: 'Too many account creation attempts. Please try again later.'
 });
 const ownerSetupRateLimit = createRateLimiter({
