@@ -9,7 +9,7 @@ on:
       - main
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: ofm-verification-${{ github.ref }}
@@ -21,8 +21,6 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.ref || github.ref }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -44,46 +42,12 @@ jobs:
         run: npm test
         working-directory: BACKEND
 
-      - name: Refresh frontend lockfile safely
-        if: github.event_name == 'pull_request'
-        run: |
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-          echo "Phase 9: apply only compatible fixes from the npm audit report."
-          npm audit fix --package-lock-only --ignore-scripts --no-fund
-          if ! git diff --quiet -- package-lock.json; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add package-lock.json
-            git commit -m "chore(security): refresh frontend dependency lockfile"
-            git push origin "HEAD:${{ github.head_ref }}"
-          fi
-        working-directory: FRONTEND
-
       - name: Install frontend dependencies from lockfile
         run: npm ci
         working-directory: FRONTEND
 
-      - name: Report frontend dependency vulnerabilities
-        if: always()
-        run: |
-          npm audit --json > /tmp/ofm-npm-audit.json || true
-          node -e '
-            const report = require("/tmp/ofm-npm-audit.json");
-            const meta = report.metadata?.vulnerabilities || {};
-            console.log("Frontend audit totals:", JSON.stringify(meta));
-            for (const [name, item] of Object.entries(report.vulnerabilities || {})) {
-              console.log(JSON.stringify({
-                package: name,
-                severity: item.severity,
-                direct: item.isDirect,
-                installed: item.range,
-                fixAvailable: item.fixAvailable,
-                via: item.via.map(v => typeof v === "string" ? v : {
-                  title: v.title, range: v.range, url: v.url
-                })
-              }));
-            }
-          '
+      - name: Audit frontend dependencies
+        run: npm audit --audit-level=moderate
         working-directory: FRONTEND
 
       - name: Build frontend
