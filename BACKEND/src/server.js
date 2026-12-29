@@ -10,7 +10,8 @@ app.disable('x-powered-by');
 const {
   isAllowedOrigin,
   securityHeaders,
-  createRateLimiter
+  createRateLimiter,
+  createGatewaySecretGuard
 } = require('./middleware/security');
 
 if (!process.env.JWT_SECRET) {
@@ -86,6 +87,8 @@ app.use(cors({
   optionsSuccessStatus: 204,
   maxAge: 600
 }));
+// Only the Vercel edge gateway may reach marketplace API routes. Public / and /health stay available.
+app.use('/api', createGatewaySecretGuard());
 app.use('/api', apiRateLimit);
 app.use('/api/auth/login', loginRateLimit);
 app.use('/api/auth/register', registrationRateLimit);

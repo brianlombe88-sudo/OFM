@@ -1,3 +1,5 @@
+const crypto = require('node:crypto');
+
 const DEFAULT_ALLOWED_ORIGINS = new Set(['https://ofm-nine.vercel.app']);
 const PREVIEW_ORIGIN = /^https:\/\/ofm-[a-z0-9-]+-brianlombe88-sudos-projects\.vercel\.app$/i;
 
@@ -68,4 +70,34 @@ function createRateLimiter({ windowMs, max, message = 'Too many requests. Please
   return middleware;
 }
 
-module.exports = { isAllowedOrigin, securityHeaders, createRateLimiter };
+function createGatewaySecretGuard({ getSecret = () => process.env.OFM_GATEWAY_SECRET } = {}) {
+  return function gatewaySecretGuard(req, res, next) {
+    const expected = String(getSecret() || '');
+    if (!expected) {
+      return res.status(503).json({ message: 'The OFM API gateway is not configured.' });
+    }
+
+    const supplied = req.headers?.['x-ofm-gateway-key'];
+    if (typeof supplied !== 'string') {
+      return res.status(401).json({ message: 'Unauthorised API request.' });
+    }
+
+    const expectedBytes = Buffer.from(expected, 'utf8');
+    const suppliedBytes = Buffer.from(supplied, 'utf8');
+    const matches = expectedBytes.length === suppliedBytes.length &&
+      crypto.timingSafeEqual(expectedBytes, suppliedBytes);
+
+    if (!matches) {
+      return res.status(401).json({ message: 'Unauthorised API request.' });
+    }
+
+    return next();
+  };
+}
+
+module.exports = {
+  isAllowedOrigin,
+  securityHeaders,
+  createRateLimiter,
+  createGatewaySecretGuard
+};

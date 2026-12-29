@@ -1,10 +1,11 @@
+const USE_SAME_ORIGIN_GATEWAY = import.meta.env.PROD && !import.meta.env.VITE_API_URL
 const API_URL = import.meta.env.VITE_API_URL || (
   import.meta.env.PROD
-    ? 'https://ofm-backend.onrender.com'
+    ? ''
     : 'http://localhost:5000'
 )
 
-const IS_RENDER_BACKEND = /\.onrender\.com(?:\/|$)/i.test(API_URL)
+const IS_RENDER_BACKEND = USE_SAME_ORIGIN_GATEWAY || /\.onrender\.com(?:\/|$)/i.test(API_URL)
 const IS_LOCAL_BACKEND = /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?(?:\/|$)/i.test(API_URL)
 const HEALTH_CHECK_TIMEOUT_MS = 7000
 const BACKEND_WAKE_TIMEOUT_MS = 75000
