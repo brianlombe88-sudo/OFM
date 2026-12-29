@@ -8,6 +8,9 @@ on:
     branches:
       - integration/ofm-unified-platform-2026-12
 
+permissions:
+  contents: read
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -20,7 +23,10 @@ jobs:
           node-version: 20
       - name: Install backend dependencies
         working-directory: BACKEND
-        run: npm install
+        run: npm ci
+      - name: Audit backend dependencies
+        working-directory: BACKEND
+        run: npm audit --audit-level=moderate
       - name: Run backend tests
         working-directory: BACKEND
         run: npm test

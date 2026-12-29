@@ -7,10 +7,10 @@ const UserSchema = new mongoose.Schema({
   email: { type: String, required: true, unique: true },
   phone: { type: String, required: true },
   password: { type: String, required: true },
-  role: { 
-    type: String, 
+  role: {
+    type: String,
     enum: ['buyer', 'farmer', 'marketeer', 'transporter', 'admin'],
-    default: 'buyer' 
+    default: 'buyer'
   },
   defaultCurrency: { type: String, enum: SUPPORTED_CURRENCIES, default: DEFAULT_CURRENCY },
   location: {
@@ -40,10 +40,9 @@ const UserSchema = new mongoose.Schema({
   lastSeenAt: { type: Date, default: null, index: true }
 }, { timestamps: true });
 
-UserSchema.pre('save', async function(next) {
-  if (!this.isModified('password')) return next();
+UserSchema.pre('save', async function() {
+  if (!this.isModified('password')) return;
   this.password = await bcrypt.hash(this.password, 10);
-  next();
 });
 
 UserSchema.methods.comparePassword = async function(password) {

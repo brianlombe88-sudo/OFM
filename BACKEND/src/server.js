@@ -5,6 +5,13 @@ require('dotenv').config();
 
 const app = express();
 app.set('trust proxy', 1);
+app.disable('x-powered-by');
+
+const {
+  isAllowedOrigin,
+  securityHeaders,
+  createRateLimiter
+} = require('./middleware/security');
 
 if (!process.env.JWT_SECRET) {
   console.error('❌ JWT_SECRET is not configured');
@@ -47,8 +54,42 @@ async function connectDatabase() {
   }
 }
 
+// Per-process limits are a first defensive layer. Add a shared store/WAF layer
+// before horizontal scaling because this in-memory counter is instance-local.
+const apiRateLimit = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 1200,
+  message: 'Too many requests from this network. Please wait and try again.'
+});
+const loginRateLimit = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  message: 'Too many sign-in attempts. Please wait 15 minutes before trying again.'
+});
+const registrationRateLimit = createRateLimiter({
+  windowMs: 60 * 60 * 1000,
+  max: 10,
+  message: 'Too many account creation attempts. Please try again later.'
+});
+const ownerSetupRateLimit = createRateLimiter({
+  windowMs: 60 * 60 * 1000,
+  max: 3,
+  message: 'Private account setup is temporarily locked. Please try again later.'
+});
+
 // Middleware
-app.use(cors());
+app.use(securityHeaders);
+app.use(cors({
+  origin: (origin, callback) => callback(null, isAllowedOrigin(origin)),
+  methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+  optionsSuccessStatus: 204,
+  maxAge: 600
+}));
+app.use('/api', apiRateLimit);
+app.use('/api/auth/login', loginRateLimit);
+app.use('/api/auth/register', registrationRateLimit);
+app.use('/api/auth/owner-setup', ownerSetupRateLimit);
 // Product photos are compressed in the browser and stored with the product.
 app.use(express.json({ limit: '8mb' }));
 
