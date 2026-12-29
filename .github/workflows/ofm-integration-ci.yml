@@ -23,10 +23,7 @@ jobs:
           node-version: 20
       - name: Install backend dependencies
         working-directory: BACKEND
-        run: npm install
-      - name: Apply compatible backend dependency security updates
-        working-directory: BACKEND
-        run: npm audit fix --no-fund
+        run: npm ci
       - name: Audit backend dependencies
         working-directory: BACKEND
         run: npm audit --audit-level=moderate
