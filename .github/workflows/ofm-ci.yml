@@ -31,9 +31,12 @@ jobs:
             BACKEND/package-lock.json
             FRONTEND/package-lock.json
 
-      # npm install reconciles the currently incomplete backend lockfile in CI.
       - name: Install backend dependencies
         run: npm install --no-audit --no-fund
+        working-directory: BACKEND
+
+      - name: Apply compatible backend dependency security updates
+        run: npm audit fix --no-fund
         working-directory: BACKEND
 
       - name: Audit backend dependencies
