@@ -46,6 +46,29 @@ jobs:
         run: npm ci
         working-directory: FRONTEND
 
+      - name: Report frontend dependency vulnerabilities
+        if: always()
+        run: |
+          npm audit --json > /tmp/ofm-npm-audit.json || true
+          node -e '
+            const report = require("/tmp/ofm-npm-audit.json");
+            const meta = report.metadata?.vulnerabilities || {};
+            console.log("Frontend audit totals:", JSON.stringify(meta));
+            for (const [name, item] of Object.entries(report.vulnerabilities || {})) {
+              console.log(JSON.stringify({
+                package: name,
+                severity: item.severity,
+                direct: item.isDirect,
+                installed: item.range,
+                fixAvailable: item.fixAvailable,
+                via: item.via.map(v => typeof v === "string" ? v : {
+                  title: v.title, range: v.range, url: v.url
+                })
+              }));
+            }
+          '
+        working-directory: FRONTEND
+
       - name: Build frontend
         run: npm run build
         working-directory: FRONTEND
