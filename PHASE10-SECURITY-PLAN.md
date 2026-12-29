@@ -44,3 +44,6 @@
 - Preview deployment and manual marketplace smoke tests.
 - Verify response headers, allowed/disallowed browser origins, and rate-limit behavior.
 - No production merge until the user has inspected and approved the preview.
+
+
+Backend dependency upgrades are being verified against the full backend test suite; the repaired npm lockfile will be committed before merge so deployments install the same audited versions.
