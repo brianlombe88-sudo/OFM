@@ -21,7 +21,7 @@ router.get('/', getProducts);
 router.get('/:id', getProduct);
 
 router.post('/', auth, authorize(['farmer', 'marketeer']), requireIdentityVerification, createProduct);
-router.put('/:id', auth, updateProduct);
-router.delete('/:id', auth, deleteProduct);
+router.put('/:id', auth, requireIdentityVerification, updateProduct);
+router.delete('/:id', auth, requireIdentityVerification, deleteProduct);
 
 module.exports = router;
