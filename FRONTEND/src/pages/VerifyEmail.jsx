@@ -29,7 +29,10 @@ export default function VerifyEmail() {
       if (!result.token) throw new Error(result.message || 'Email verification failed.')
       localStorage.setItem('fm_token', result.token)
       localStorage.setItem('fm_user', JSON.stringify(result.user))
-      navigate(dashboardForRole[result.user?.role] || '/')
+      const nextPath = ['farmer', 'marketeer', 'transporter'].includes(result.user?.role) && !result.user?.isIdVerified
+        ? '/identity-verification'
+        : dashboardForRole[result.user?.role] || '/'
+      navigate(nextPath)
     } catch (err) {
       setError(err.message || 'Email verification failed.')
     } finally {
