@@ -1,11 +1,10 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { createManagedAccount, createAgentInvitation } from '../api';
 
 const emptyForm = { name: '', email: '', phone: '', password: '', role: 'farmer' };
 
 export default function AdminAccountProvisioning() {
-  const navigate = useNavigate();
   const token = localStorage.getItem('fm_token');
   const user = (() => { try { return JSON.parse(localStorage.getItem('fm_user') || 'null'); } catch { return null; } })();
   const [form, setForm] = useState(emptyForm);
@@ -16,8 +15,7 @@ export default function AdminAccountProvisioning() {
   const [notice, setNotice] = useState('');
 
   if (!token || user?.role !== 'admin') {
-    navigate('/login');
-    return null;
+    return <Navigate to="/login" replace />;
   }
 
   async function submit(event) {
