@@ -6,6 +6,8 @@ const User = require('../src/models/User');
 const { register, login } = require('../src/controllers/authController');
 const AgentInvitation = require('../src/models/AgentInvitation');
 const AdminAuditLog = require('../src/models/AdminAuditLog');
+const StorageFacility = require('../src/models/StorageFacility');
+const { createFacility, updateFacility } = require('../src/controllers/storageController');
 const {
   createManagedAccount,
   createAgentInvitation,
@@ -146,6 +148,52 @@ test('administrator account onboarding and agent approval lifecycle', async t =>
     assert.equal(revokeRes.statusCode, 200);
     const invitation = await AgentInvitation.findById(id);
     assert.equal(invitation.status, 'revoked');
+  });
+
+  await t.test('administrator-created facilities activate immediately and only approved agents can be assigned', async () => {
+    const farmer = await User.create({
+      name: 'Regular Farmer', email: 'facility-farmer@example.test',
+      phone: '260970000111', password: 'StrongPassword123!',
+      role: 'farmer', isActive: true, isFacilityAgent: false
+    });
+    const approvedAgent = await User.create({
+      name: 'Approved Facility Agent', email: 'facility-agent@example.test',
+      phone: '260970000112', password: 'StrongPassword123!',
+      role: 'agent', isActive: true, isFacilityAgent: true,
+      agentApprovalStatus: 'approved'
+    });
+    const facilityPayload = {
+      name: 'Central Market Produce Store', marketName: 'Central Market',
+      province: 'Lusaka', district: 'Lusaka', town: 'Lusaka',
+      address: 'Market storage block A', capacity: 2500,
+      capacityUnit: 'kg'
+    };
+
+    const rejected = response();
+    await createFacility({ user: admin, body: { ...facilityPayload, agentEmail: farmer.email } }, rejected);
+    assert.equal(rejected.statusCode, 404);
+    assert.equal(farmer.isFacilityAgent, false);
+
+    const created = response();
+    await createFacility({ user: admin, body: { ...facilityPayload, agentEmail: approvedAgent.email } }, created);
+    assert.equal(created.statusCode, 201);
+    assert.equal(created.body.facility.status, 'active');
+    assert.equal(created.body.facility.agents.length, 1);
+    assert.equal(String(created.body.facility.agents[0]._id), String(approvedAgent._id));
+
+    const missingReason = response();
+    await updateFacility({ user: admin, params: { id: String(created.body.facility._id) }, body: { status: 'suspended' } }, missingReason);
+    assert.equal(missingReason.statusCode, 400);
+
+    const updated = response();
+    await updateFacility({
+      user: admin,
+      params: { id: String(created.body.facility._id) },
+      body: { status: 'suspended', reason: 'Temporary site inspection required.' }
+    }, updated);
+    assert.equal(updated.statusCode, 200);
+    assert.equal(updated.body.facility.status, 'suspended');
+    assert.ok(await StorageFacility.exists({ _id: created.body.facility._id, status: 'suspended' }));
   });
 
   assert.ok(await AdminAuditLog.countDocuments() >= 5);
