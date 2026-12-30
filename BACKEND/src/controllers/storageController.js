@@ -41,7 +41,7 @@ async function listManagedFacilities(req, res) {
 
 async function listMyFacilities(req, res) {
   try {
-    const facilities = await StorageFacility.find({ agents: req.user._id, status: 'active' })
+    const facilities = await StorageFacility.find({ agents: req.user._id })
       .select('-createdBy')
       .sort({ marketName: 1 });
     res.json({ facilities });
