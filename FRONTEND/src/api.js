@@ -600,3 +600,10 @@ export async function createAdminAccount(payload, token) {
   })
   return parseApiResponse(response)
 }
+
+export async function assignStorageAgent(id, agentEmail, token) {
+  const response = await fetch(`${API_URL}/api/storage/facilities/${id}/agent`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ agentEmail })
+  })
+  return parseApiResponse(response)
+}
