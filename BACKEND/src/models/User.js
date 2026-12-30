@@ -31,6 +31,7 @@ const UserSchema = new mongoose.Schema({
   isTopSeller: { type: Boolean, default: false },
   transporterAvailability: { type: Boolean, default: false },
   isFacilityAgent: { type: Boolean, default: false, index: true },
+  agentApprovalStatus: { type: String, enum: ['not_applicable', 'pending', 'approved', 'rejected'], default: 'not_applicable', index: true },
   adminDeactivatedAt: Date,
   adminDeactivatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   adminActionReason: { type: String, default: '', maxlength: 1000 },
