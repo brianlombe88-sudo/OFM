@@ -68,6 +68,8 @@ const inviteBaseUrl = () => (process.env.OFM_PUBLIC_APP_URL || 'https://ofm-nine
 
 async function createAgentInvitation(req, res) {
   try {
+    if (req.user?.role === 'agent' && !req.user?.isFacilityAgent) return res.status(403).json({ message: 'Only an approved facility agent can invite another agent.' });
+    if (!['admin', 'agent'].includes(req.user?.role)) return res.status(403).json({ message: 'Administrator or approved agent access required.' });
     const email = clean(req.body?.email).toLowerCase();
     if (!validEmail(email)) return res.status(400).json({ message: 'Enter a valid email address.' });
     if (await User.exists({ email })) return res.status(409).json({ message: 'An OFM account already uses that email address.' });
