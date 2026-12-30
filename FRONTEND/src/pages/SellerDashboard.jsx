@@ -14,6 +14,7 @@ import {
 import CurrencySelect from '../components/CurrencySelect'
 import Icon from '../components/Icon'
 import { DEFAULT_SELLER_CURRENCY, formatCurrency, groupAmountsByCurrency, getProductCurrency } from '../utils/currency'
+import './SellerDashboard.css'
 
 const CATEGORIES = ['Grains', 'Vegetables', 'Fruits', 'Tubers', 'Livestock', 'Poultry', 'Eggs', 'Dairy', 'Other']
 const UNITS = ['kg', 'bag', 'crate', 'piece', 'bunch', 'litre', 'tonne']
@@ -65,6 +66,9 @@ export default function SellerDashboard() {
   const navigate = useNavigate()
   const token = localStorage.getItem('fm_token')
   const user = useMemo(() => getStoredUser(), [])
+  const isFarmer = user?.role === 'farmer'
+  const workspaceLabel = isFarmer ? 'Farmer workspace' : 'Market seller workspace'
+  const inventoryLabel = isFarmer ? 'Farm products' : 'Market products'
   const [accountCurrency, setAccountCurrency] = useState(user?.defaultCurrency || DEFAULT_SELLER_CURRENCY)
   const [currencySaving, setCurrencySaving] = useState(false)
   const [orders, setOrders] = useState([])
@@ -285,9 +289,9 @@ export default function SellerDashboard() {
     <div className="dashboard-shell seller-workspace space-y-8">
       <header className="dashboard-hero">
         <div>
-          <p className="mb-2 text-sm font-semibold uppercase tracking-[0.18em] text-green-200">Our Farm Market · Seller space</p>
-          <h1 className="text-3xl font-extrabold sm:text-4xl">Good day, {user.name?.split(' ')[0] || 'farmer'} 👋</h1>
-          <p className="mt-2 max-w-xl text-green-100">Manage listings and orders.</p>
+          <p className="mb-2 text-sm font-semibold uppercase tracking-[0.18em] text-green-200">Our Farm Market · {workspaceLabel}</p>
+          <h1 className="text-3xl font-extrabold sm:text-4xl">Good day, {user.name?.split(' ')[0] || (isFarmer ? 'farmer' : 'seller')} 👋</h1>
+          <p className="mt-2 max-w-xl text-green-100">Manage your products, stock and customer orders.</p>
         </div>
         <button type="button" onClick={openNewProduct} className="shrink-0 rounded-xl bg-lime-300 px-5 py-3 font-bold text-green-950 shadow transition hover:bg-lime-200">＋ Add a product</button>
       </header>
@@ -356,7 +360,7 @@ export default function SellerDashboard() {
 
       <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm sm:p-7">
         <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div><p className="text-xs font-bold uppercase tracking-widest text-green-700">Your inventory</p><h2 className="mt-1 text-2xl font-bold text-gray-900">Farm products <span className="text-base font-medium text-gray-500">({products.length})</span></h2></div>
+          <div><p className="text-xs font-bold uppercase tracking-widest text-green-700">Your inventory</p><h2 className="mt-1 text-2xl font-bold text-gray-900">{inventoryLabel} <span className="text-base font-medium text-gray-500">({products.length})</span></h2></div>
           <div className="flex gap-3"><input aria-label="Search products" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search listings" className="!mt-0 min-w-0 sm:w-56" /><button type="button" onClick={openNewProduct} className="shrink-0 rounded-lg !bg-green-700 px-4 font-bold">＋ Add</button></div>
         </div>
         {selectedProductIds.length > 0 && <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl bg-green-50 p-3">

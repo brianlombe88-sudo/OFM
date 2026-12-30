@@ -1,0 +1,136 @@
+/* OFM farmer / market seller workspace refresh */
+.seller-workspace{
+  --seller-forest:#183d2b;
+  --seller-leaf:#557b55;
+  --seller-cream:#f7f6ef;
+  --seller-line:#e4e9df;
+  --seller-ink:#20372a;
+  max-width:1480px;
+  padding-top:30px;
+  padding-bottom:64px;
+  color:var(--seller-ink);
+}
+.seller-workspace .dashboard-hero{
+  position:relative;
+  overflow:hidden;
+  min-height:220px;
+  align-items:center;
+  justify-content:space-between;
+  gap:24px;
+  padding:clamp(26px,4vw,48px);
+  border:1px solid #315d43;
+  border-radius:5px 26px 5px 26px;
+  background:linear-gradient(118deg,#173d2b 0%,#28583c 58%,#55734c 100%);
+  box-shadow:0 18px 40px rgb(26 55 37 / 13%);
+}
+.seller-workspace .dashboard-hero:after{
+  content:"OFM";
+  position:absolute;
+  right:7%;
+  bottom:-58px;
+  color:rgb(255 255 255 / 5%);
+  font-family:Georgia,serif;
+  font-size:clamp(9rem,20vw,17rem);
+  font-weight:700;
+  letter-spacing:-.1em;
+  pointer-events:none;
+}
+.seller-workspace .dashboard-hero>div,
+.seller-workspace .dashboard-hero>button{position:relative;z-index:1}
+.seller-workspace .dashboard-hero h1{
+  max-width:780px;
+  margin:7px 0 9px;
+  color:#fff;
+  font-family:Georgia,serif;
+  font-size:clamp(2rem,4vw,3.5rem);
+  font-weight:500;
+  letter-spacing:-.035em;
+  line-height:1.08;
+}
+.seller-workspace .dashboard-hero p{color:#e2ecdf;line-height:1.6}
+.seller-workspace .dashboard-hero p:first-child{
+  color:#d5e3cb;
+  font-size:.68rem;
+  font-weight:850;
+  letter-spacing:.16em;
+}
+.seller-workspace .dashboard-hero>button{
+  min-height:50px;
+  border:1px solid rgb(255 255 255 / 20%);
+  border-radius:4px 13px 4px 13px;
+  padding:0 22px;
+  box-shadow:0 8px 22px rgb(0 0 0 / 13%);
+}
+.seller-workspace>section[aria-label="Sales overview"]{gap:13px}
+.seller-workspace>section[aria-label="Sales overview"]>article{
+  position:relative;
+  min-width:0;
+  border:1px solid var(--seller-line);
+  border-radius:4px 16px 4px 16px;
+  background:#fff;
+  padding:20px;
+  box-shadow:0 7px 22px rgb(24 61 43 / 5%);
+}
+.seller-workspace>section[aria-label="Sales overview"]>article>div:first-child{color:#647366;font-size:.77rem;font-weight:750}
+.seller-workspace>section[aria-label="Sales overview"]>article>div:first-child svg{width:34px;height:34px;border-radius:50%;background:#edf3e9;padding:7px;color:#315b43}
+.seller-workspace>section[aria-label="Sales overview"]>article>p:nth-child(2){
+  margin-top:16px;
+  color:var(--seller-forest);
+  font-family:Georgia,serif;
+  font-size:clamp(1.5rem,2.5vw,2.25rem);
+  font-weight:600;
+  line-height:1.1;
+}
+.seller-workspace>section[aria-label="Sales overview"]>article>p:nth-child(3){margin-top:7px;color:#849084;font-size:.7rem;line-height:1.5}
+.seller-workspace .dashboard-panel,
+.seller-workspace>section.rounded-2xl{
+  border:1px solid var(--seller-line);
+  border-radius:5px 18px 5px 18px;
+  background:#fff;
+  padding:clamp(17px,2.5vw,28px);
+  box-shadow:0 7px 25px rgb(24 61 43 / 4%);
+}
+.seller-workspace .section-kicker{color:#72866d;font-size:.65rem;font-weight:850;letter-spacing:.14em;text-transform:uppercase}
+.seller-workspace h2{color:#203c2b;font-family:Georgia,serif;font-weight:500;letter-spacing:-.02em}
+.seller-workspace h3{color:#2c4834}
+.seller-workspace .dashboard-panel p,
+.seller-workspace>section.rounded-2xl p{line-height:1.6}
+.seller-workspace .dashboard-panel input,
+.seller-workspace .dashboard-panel select,
+.seller-workspace .dashboard-panel textarea,
+.seller-workspace>section.rounded-2xl input,
+.seller-workspace>section.rounded-2xl select,
+.seller-workspace>section.rounded-2xl textarea{
+  border-color:#dce5d9;
+  border-radius:10px;
+}
+.seller-workspace .dashboard-panel button,
+.seller-workspace>section.rounded-2xl button,
+.seller-workspace .dashboard-panel a{transition:transform .16s ease,box-shadow .16s ease,background-color .16s ease}
+.seller-workspace .dashboard-panel button:hover,
+.seller-workspace>section.rounded-2xl button:hover{transform:translateY(-1px)}
+.seller-workspace .dashboard-panel .grid.md\:grid-cols-2 article,
+.seller-workspace .dashboard-panel .grid.xl\:grid-cols-3 article{border-color:var(--seller-line);border-radius:5px 15px 5px 15px;box-shadow:0 5px 18px rgb(24 61 43 / 5%)}
+.seller-workspace .dashboard-panel table,
+.seller-workspace>section.rounded-2xl table{border-collapse:separate;border-spacing:0}
+.seller-workspace .dashboard-panel th,
+.seller-workspace>section.rounded-2xl th{background:#f6f7f1;color:#738074;font-size:.66rem;letter-spacing:.08em}
+.seller-workspace .dashboard-panel td,
+.seller-workspace>section.rounded-2xl td{border-color:#edf0e9}
+.seller-workspace>footer{border:1px solid #eee6d4;border-radius:5px 15px 5px 15px}
+@media(max-width:760px){
+ .seller-workspace{width:calc(100% - 22px);padding-top:17px;gap:20px}
+ .seller-workspace .dashboard-hero{min-height:0;gap:17px;padding:24px 20px;border-radius:5px 19px 5px 19px}
+ .seller-workspace .dashboard-hero h1{font-size:clamp(1.9rem,8vw,2.6rem)}
+ .seller-workspace .dashboard-hero:after{right:-4%;bottom:-26px;font-size:8rem}
+ .seller-workspace>section[aria-label="Sales overview"]{gap:9px}
+ .seller-workspace>section[aria-label="Sales overview"]>article{padding:14px;border-radius:4px 12px 4px 12px}
+ .seller-workspace>section[aria-label="Sales overview"]>article>p:nth-child(2){font-size:1.55rem}
+ .seller-workspace .dashboard-panel,
+ .seller-workspace>section.rounded-2xl{padding:16px;border-radius:5px 14px 5px 14px}
+}
+@media(max-width:390px){
+ .seller-workspace>section[aria-label="Sales overview"]>article{padding:11px}
+ .seller-workspace>section[aria-label="Sales overview"]>article>div:first-child{font-size:.68rem}
+ .seller-workspace>section[aria-label="Sales overview"]>article>p:nth-child(2){font-size:1.35rem}
+}
