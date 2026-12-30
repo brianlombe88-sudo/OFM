@@ -64,8 +64,6 @@ async function createAgentAccount(req, res) {
 }
 
 
-const inviteBaseUrl = () => (process.env.OFM_PUBLIC_APP_URL || 'https://ofm-nine.vercel.app').replace(/\/$/, '');
-
 async function createAgentInvitation(req, res) {
   try {
     if (req.user?.role === 'agent' && !req.user?.isFacilityAgent) return res.status(403).json({ message: 'Only an approved facility agent can invite another agent.' });
@@ -81,13 +79,12 @@ async function createAgentInvitation(req, res) {
       email, tokenHash, createdBy: req.user._id, createdByRole: req.user.role,
       expiresAt: new Date(Date.now() + 72 * 60 * 60 * 1000), status: 'pending'
     });
-    const registrationUrl = inviteBaseUrl() + '/agent-invite/' + rawToken;
     await AdminAuditLog.create({
       actor: req.user._id, action: 'agent_invitation_created', targetType: 'system',
       targetId: invitation._id, reason: 'Private agent invitation created.',
       metadata: { email, createdByRole: req.user.role, expiresAt: invitation.expiresAt }
     });
-    return res.status(201).json({ message: 'Private invitation link created. Share it only with the intended recipient; it expires in 72 hours.', invitation: { email, expiresAt: invitation.expiresAt, registrationUrl } });
+    return res.status(201).json({ message: 'Private invitation link created. Share it only with the intended recipient; it expires in 72 hours.', invitation: { email, expiresAt: invitation.expiresAt, token: rawToken } });
   } catch (error) {
     console.error('Agent invitation failed:', error.message);
     return res.status(500).json({ message: 'Unable to create an agent invitation.' });
