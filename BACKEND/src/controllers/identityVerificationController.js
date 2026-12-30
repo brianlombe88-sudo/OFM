@@ -45,7 +45,7 @@ async function submitIdentityVerification(req, res) {
     const encrypted = decoded.map(file => ({ ...file, ...encryptDocument(file.buffer) }));
     await Promise.all(encrypted.map(file => IdentityDocument.findOneAndUpdate(
       { user: req.user._id, kind: file.kind },
-      { $set: { originalName: file.originalName, mimeType: file.mimeType, iv: file.iv, authTag: file.authTag, encryptedData: file.encryptedData, sha256: file.sha256, submittedAt: new Date() } },
+      { $set: { originalName: file.originalName, mimeType: file.mimeType, iv: file.iv, authTag: file.authTag, encryptedData: file.encryptedData, sha256: file.sha256, submittedAt: new Date(), retentionExpiresAt: null } },
       { upsert: true, new: true, runValidators: true }
     )));
     await User.updateOne(
@@ -129,6 +129,7 @@ async function reviewIdentitySubmission(req, res) {
     user.verificationReviewNote = cleanNote;
     user.isIdVerified = decision === 'approved';
     await user.save();
+    await IdentityDocument.updateMany({ user: user._id }, { $set: { retentionExpiresAt: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000) } });
     const AdminAuditLog = require('../models/AdminAuditLog');
     await AdminAuditLog.create({
       actor: req.user._id,
