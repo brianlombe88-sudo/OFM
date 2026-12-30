@@ -29,7 +29,10 @@ async function createAccount(req, res, allowedRoles, createdByRole) {
     }
     const user = await User.create({
       name: clean(name), email: normalizedEmail, phone: clean(phone), password,
-      role: selectedRole, isActive: selectedRole !== 'agent', isFacilityAgent: false, agentApprovalStatus: selectedRole === 'agent' ? 'pending' : 'not_applicable'
+      role: selectedRole,
+      isActive: selectedRole !== 'agent' || (createdByRole === 'admin' && req.body?.approveImmediately === true),
+      isFacilityAgent: selectedRole === 'agent' && createdByRole === 'admin' && req.body?.approveImmediately === true,
+      agentApprovalStatus: selectedRole !== 'agent' ? 'not_applicable' : (createdByRole === 'admin' && req.body?.approveImmediately === true ? 'approved' : 'pending')
     });
     await AdminAuditLog.create({
       actor: req.user._id,
