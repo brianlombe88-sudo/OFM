@@ -2,6 +2,7 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const { getJwtSecret } = require('../services/jwtSecret');
 const { issueEmailCode, verifyEmailCode } = require('../services/emailVerification');
+const { recordEmailVerificationAttempt } = require('../services/securityMonitor');
 
 const publicUser = user => ({
   id: user._id,
@@ -21,17 +22,22 @@ async function verifyEmail(req, res) {
     const code = typeof req.body?.code === 'string' ? req.body.code.trim() : '';
     if (!email || !/^\d{6}$/.test(code)) return res.status(400).json({ message: 'Enter your email address and six-digit code.' });
     const user = await User.findOne({ email });
-    if (!user) return res.status(400).json({ message: 'The verification details are invalid or expired.' });
+    if (!user) {
+      await recordEmailVerificationAttempt(req, email, false);
+      return res.status(400).json({ message: 'The verification details are invalid or expired.' });
+    }
     if (user.emailVerified) return res.status(409).json({ message: 'This email address is already verified. Please sign in.' });
 
     const result = await verifyEmailCode(user, code);
     if (!result.ok) {
+      await recordEmailVerificationAttempt(req, email, false);
       const message = result.reason === 'expired' ? 'That code has expired. Request a new one.' :
         result.reason === 'locked' ? 'Too many incorrect codes. Request a new verification code.' :
         'That code is incorrect. Please check it and try again.';
       return res.status(400).json({ message });
     }
 
+    await recordEmailVerificationAttempt(req, email, true);
     user.emailVerified = true;
     user.emailVerifiedAt = new Date();
     user.isActive = true;
