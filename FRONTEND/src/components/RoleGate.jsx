@@ -7,7 +7,6 @@ const dashboardForRole = {
   farmer: '/seller-dashboard',
   marketeer: '/seller-dashboard',
   transporter: '/transporter-dashboard',
-  agent: '/agent-dashboard',
   admin: '/admin-dashboard'
 }
 

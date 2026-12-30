@@ -6,7 +6,9 @@ import { DEFAULT_SELLER_CURRENCY } from '../utils/currency'
 
 const roleOptions = [
   { value: 'buyer', label: 'Buyer' },
-  { value: 'marketeer', label: 'Marketeer' }
+  { value: 'farmer', label: 'Farmer' },
+  { value: 'marketeer', label: 'Marketeer' },
+  { value: 'transporter', label: 'Transporter' }
 ]
 
 const dashboardForRole = {
@@ -19,14 +21,14 @@ const dashboardForRole = {
 export default function Register() {
   const [searchParams] = useSearchParams()
   const requestedRole = searchParams.get('role')
-  const initialRole = requestedRole === 'marketeer' ? 'marketeer' : 'buyer'
+  const initialRole = ['farmer', 'marketeer'].includes(requestedRole) ? requestedRole : 'buyer'
   const [form, setForm] = useState({
     name: '', email: '', phone: '', password: '', role: initialRole, defaultCurrency: DEFAULT_SELLER_CURRENCY
   })
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const navigate = useNavigate()
-  const isSeller = form.role === 'marketeer'
+  const isSeller = ['farmer', 'marketeer'].includes(form.role)
 
   function update(event) {
     setForm(current => ({ ...current, [event.target.name]: event.target.value }))

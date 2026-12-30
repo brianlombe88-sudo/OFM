@@ -5,16 +5,9 @@ const Order = require('../models/Order');
 const StorageFacility = require('../models/StorageFacility');
 const StorageRequest = require('../models/StorageRequest');
 const Notification = require('../models/Notification');
-const AdminAuditLog = require('../models/AdminAuditLog');
 const { canRequestStorage } = require('../services/storageState');
 
 const OPEN_STATUSES = ['requested', 'approved', 'received', 'stored'];
-
-async function auditFacility(actor, action, facility, reason, metadata = {}) {
-  try {
-    await AdminAuditLog.create({ actor, action, targetType: 'system', targetId: facility?._id || null, reason, metadata: { facilityName: facility?.name, marketName: facility?.marketName, ...metadata } });
-  } catch (error) { console.error('Facility audit log failed:', error.message); }
-}
 
 async function notify(user, request, title, message) {
   if (!user) return;
@@ -48,7 +41,7 @@ async function listManagedFacilities(req, res) {
 
 async function listMyFacilities(req, res) {
   try {
-    const facilities = await StorageFacility.find({ agents: req.user._id })
+    const facilities = await StorageFacility.find({ agents: req.user._id, status: 'active' })
       .select('-createdBy')
       .sort({ marketName: 1 });
     res.json({ facilities });
@@ -60,9 +53,6 @@ async function listMyFacilities(req, res) {
 async function createFacility(req, res) {
   try {
     const body = req.body || {};
-    const isAdmin = req.user?.role === 'admin';
-    const isAgent = req.user?.role === 'agent' && req.user?.isFacilityAgent && req.user?.isActive;
-    if (!isAdmin && !isAgent) return res.status(403).json({ message: 'Only an administrator or approved facility agent can register a facility.' });
     const required = ['name', 'marketName', 'province', 'district', 'town', 'address', 'capacityUnit'];
     if (required.some(key => typeof body[key] !== 'string' || !body[key].trim()) ||
         !Number.isFinite(Number(body.capacity)) || Number(body.capacity) <= 0) {
@@ -75,8 +65,8 @@ async function createFacility(req, res) {
       }
       agent = await User.findOne({ email: body.agentEmail.trim().toLowerCase(), isActive: true });
       if (!agent) return res.status(404).json({ message: 'No active OFM account was found for that agent email.' });
-      if (agent.role !== 'agent' || !agent.isFacilityAgent) {
-        return res.status(400).json({ message: 'Only an OFM-authorised facility agent account can be assigned to a facility.' });
+      if (agent.role === 'admin' || agent.role === 'transporter') {
+        return res.status(400).json({ message: 'Choose a buyer, farmer or marketeer account to assign as a facility agent.' });
       }
     }
     const facility = await StorageFacility.create({
@@ -87,15 +77,14 @@ async function createFacility(req, res) {
       },
       contactPhone: String(body.contactPhone || '').trim(),
       capacity: Number(body.capacity), capacityUnit: body.capacityUnit.trim(),
-      agents: isAgent ? [req.user._id] : (agent ? [agent._id] : []), createdBy: req.user._id, status: isAdmin ? 'active' : 'pending'
+      agents: agent ? [agent._id] : [], createdBy: req.user._id, status: 'pending'
     });
     if (agent) {
       agent.isFacilityAgent = true;
       await agent.save();
     }
-    await auditFacility(req.user._id, isAdmin ? 'facility_registered_by_admin' : 'facility_submitted_by_agent', facility, isAdmin ? 'Administrator registered and activated a storage facility.' : 'Authorised agent submitted a facility for administrator approval.', { status: facility.status });
     const populated = await StorageFacility.findById(facility._id).populate('agents', 'name email phone role');
-    res.status(201).json({ facility: populated, message: isAdmin ? 'Facility registered and activated by the administrator.' : 'Facility submitted for administrator approval. It will not accept storage requests until approved.' });
+    res.status(201).json({ facility: populated, message: 'Facility registered as pending. Activate it after verifying the site and its capacity.' });
   } catch (error) {
     if (error.name === 'ValidationError') return res.status(400).json({ message: 'Facility details are invalid.' });
     res.status(500).json({ message: 'Unable to register facility.' });
@@ -112,7 +101,6 @@ async function updateFacility(req, res) {
       req.params.id, { $set: { status: body.status } }, { new: true, runValidators: true }
     ).populate('agents', 'name email phone role');
     if (!facility) return res.status(404).json({ message: 'Facility not found.' });
-    await auditFacility(req.user._id, 'facility_status_changed', facility, 'Administrator changed facility approval or operating status.', { status: body.status });
     res.json({ facility, message: `Facility status changed to ${body.status}.` });
   } catch (error) {
     res.status(500).json({ message: 'Unable to update facility.' });
@@ -209,15 +197,7 @@ async function updateRequest(req, res) {
       request.status = 'received';
     } else if (action === 'store' && (isAgent || isAdmin) && request.status === 'received') {
       request.status = 'stored';
-    } else if (action === 'dispatch' && (isAgent || isAdmin) && request.status === 'stored') {
-      request.status = 'dispatched';
-    } else if (action === 'confirm_collection' && isBuyer && ['stored', 'dispatched'].includes(request.status)) {
-      request.status = 'collected';
-      if (request.capacityReserved) {
-        await StorageFacility.updateOne({ _id: facility._id }, { $inc: { reservedCapacity: -request.quantity } });
-        request.capacityReserved = false;
-      }
-    } else if (action === 'collect' && (isAgent || isAdmin) && ['stored', 'dispatched'].includes(request.status)) {
+    } else if (action === 'collect' && (isAgent || isAdmin) && request.status === 'stored') {
       request.status = 'collected';
       if (request.capacityReserved) {
         await StorageFacility.updateOne({ _id: facility._id }, { $inc: { reservedCapacity: -request.quantity } });
@@ -233,7 +213,6 @@ async function updateRequest(req, res) {
       approved: 'The facility approved your storage request. Keep the collection reference safe.',
       received: 'The facility has recorded receipt of your produce.',
       stored: 'Your produce is now recorded as stored at the facility.',
-      dispatched: 'The facility has recorded that your goods have been dispatched or released.',
       collected: 'The facility has recorded your produce as collected.',
       rejected: 'The facility could not accept this storage request.',
       cancelled: 'Your storage request was cancelled.'
@@ -249,30 +228,7 @@ async function updateRequest(req, res) {
   }
 }
 
-
-async function assignFacilityAgent(req, res) {
-  try {
-    if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(400).json({ message: 'Invalid facility id.' });
-    const email = typeof req.body?.agentEmail === 'string' ? req.body.agentEmail.trim().toLowerCase() : '';
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ message: 'Enter the email address of an authorised facility agent.' });
-    const [facility, agent] = await Promise.all([
-      StorageFacility.findById(req.params.id),
-      User.findOne({ email, role: 'agent', isFacilityAgent: true, isActive: true })
-    ]);
-    if (!facility) return res.status(404).json({ message: 'Facility not found.' });
-    if (!agent) return res.status(404).json({ message: 'No active authorised facility agent was found for that email.' });
-    if (!facility.agents.some(id => id.equals(agent._id))) facility.agents.push(agent._id);
-    await facility.save();
-    await auditFacility(req.user._id, 'facility_agent_assigned', facility, 'Administrator assigned an approved facility agent.', { agentEmail: agent.email });
-    const populated = await StorageFacility.findById(facility._id).populate('agents', 'name email phone role');
-    res.json({ facility: populated, message: 'Facility agent assigned successfully.' });
-  } catch (error) {
-    console.error('Facility agent assignment failed:', error.message);
-    res.status(500).json({ message: 'Unable to assign the facility agent.' });
-  }
-}
-
 module.exports = {
   listFacilities, listManagedFacilities, listMyFacilities, createFacility,
-  updateFacility, assignFacilityAgent, listRequests, createRequest, updateRequest
+  updateFacility, listRequests, createRequest, updateRequest
 };
