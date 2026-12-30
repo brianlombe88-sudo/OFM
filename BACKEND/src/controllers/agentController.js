@@ -19,7 +19,7 @@ async function createAccount(req, res, allowedRoles, createdByRole) {
     if (typeof name !== 'string' || !clean(name) || clean(name).length > 100 ||
         !validEmail(email) || clean(phone).length < 6 || clean(phone).length > 40 ||
         typeof password !== 'string' || password.length < 10 || password.length > 128) {
-      return res.status(400).json({ message: 'Enter a name, valid email, phone number and a temporary password of at least 10 characters.' });
+      return res.status(400).json({ message: 'Enter a name, valid email, phone number and an initial password of at least 10 characters.' });
     }
     const normalizedEmail = clean(email).toLowerCase();
     if (await User.exists({ email: normalizedEmail })) {
