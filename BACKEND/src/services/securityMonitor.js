@@ -81,6 +81,48 @@ async function recordSuccessfulLogin(req, user) {
   }
 }
 
+
+async function recordEmailVerificationAttempt(req, email, success) {
+  try {
+    const ip = req.ip || req.socket?.remoteAddress || 'unknown';
+    const normalizedEmail = String(email || '').trim().toLowerCase();
+    const key = fingerprint('email-verification:' + ip + ':' + normalizedEmail);
+    const userAgent = String(req.get('user-agent') || '').slice(0, 300);
+    await SecurityEvent.create({
+      type: success ? 'email_verification_success' : 'failed_email_verification',
+      fingerprint: key,
+      metadata: { ip, userAgent, identifierHash: fingerprint(normalizedEmail) }
+    });
+    if (success) return;
+    const cutoff = new Date(Date.now() - 15 * 60 * 1000);
+    const attempts = await SecurityEvent.countDocuments({
+      type: 'failed_email_verification',
+      fingerprint: key,
+      occurredAt: { $gte: cutoff }
+    });
+    if (attempts < 5) return;
+    const alertKey = fingerprint('repeated-email-verification-failures:' + key);
+    await SecurityAlert.findOneAndUpdate(
+      { fingerprint: alertKey, status: { $ne: 'resolved' } },
+      {
+        $setOnInsert: {
+          type: 'repeated_email_verification_failures',
+          severity: 'high',
+          title: 'Repeated email verification failures',
+          message: 'Five or more incorrect or expired email verification attempts were recorded for the same network and email identifier within 15 minutes.',
+          fingerprint: alertKey,
+          metadata: { ip, userAgent, identifierHash: fingerprint(normalizedEmail) }
+        },
+        $set: { lastSeenAt: new Date() },
+        $inc: { occurrenceCount: 1 }
+      },
+      { upsert: true, new: true }
+    );
+  } catch (error) {
+    console.error('Email verification monitoring failed', error.message);
+  }
+}
+
 async function recordMutationActivity(req) {
   try {
     if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) return;
@@ -141,4 +183,4 @@ async function recordAdminRouteProbe(req) {
   }
 }
 
-module.exports = { recordFailedLogin, recordSuccessfulLogin, recordMutationActivity, recordAdminRouteProbe };
+module.exports = { recordFailedLogin, recordSuccessfulLogin, recordEmailVerificationAttempt, recordMutationActivity, recordAdminRouteProbe };
