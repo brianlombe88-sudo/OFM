@@ -569,3 +569,17 @@ export async function getSecurityListings(token, params = {}) {
   const query = new URLSearchParams(params);
   return adminSecurityRequest(`/listings?${query}`, token);
 }
+
+
+export async function createManagedAccount(token, payload) {
+  const response = await fetch(`${API_URL}/api/admin/security/accounts`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) });
+  return parseApiResponse(response);
+}
+export async function getPendingAgents(token) {
+  const response = await fetch(`${API_URL}/api/admin/security/agents/pending`, { headers: { Authorization: `Bearer ${token}` } });
+  return parseApiResponse(response);
+}
+export async function reviewAgentApplication(token, payload) {
+  const response = await fetch(`${API_URL}/api/admin/security/agents/review`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) });
+  return parseApiResponse(response);
+}
