@@ -29,7 +29,7 @@ const register = async (req, res) => {
       return res.status(400).json({ message: 'Name, email, phone and password are required' });
     }
     const normalizedName = name.trim();
-    const normalizedEmail = email.trim();
+    const normalizedEmail = email.trim().toLowerCase();
     const normalizedPhone = phone.trim();
     if (!normalizedName || normalizedName.length > 100 ||
         !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) ||
@@ -102,7 +102,7 @@ const login = async (req, res) => {
         typeof req.body.email !== 'string' || typeof req.body.password !== 'string') {
       return res.status(400).json({ message: 'Email and password are required' });
     }
-    const email = req.body.email.trim();
+    const email = req.body.email.trim().toLowerCase();
     const password = req.body.password;
     if (!email || !password || password.length > 128) {
       return res.status(400).json({ message: 'Email and password are required' });
