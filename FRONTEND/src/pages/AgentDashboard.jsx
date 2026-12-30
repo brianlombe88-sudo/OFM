@@ -110,7 +110,7 @@ export default function AgentDashboard() {
           <div className="agent-request-meta"><span>Buyer <strong>{request.buyer?.name || '—'}</strong></span><span>Seller <strong>{request.seller?.name || '—'}</strong></span><span>Order <strong>#{String(request.order?._id || request.order || '').slice(-8).toUpperCase()}</strong></span><span>Updated <strong>{date(request.updatedAt)}</strong></span></div>
           {request.collectionReference && <div className="agent-reference">Collection reference <strong>{request.collectionReference}</strong></div>}
           {actions.length > 0 && <div className="agent-actions">{actions.map(([action, label]) => <button key={action} className={action === 'reject' ? 'agent-secondary' : 'agent-primary'} disabled={busy === request._id} onClick={() => run(request._id, action, () => updateStorageRequest(request._id, action, '', authToken))}>{busy === request._id ? 'Saving…' : label}</button>)}</div>}
-          {['stored','dispatched'].includes(request.status) && <div className="agent-finance-grid">
+          {['stored','dispatched','collected'].includes(request.status) && <div className="agent-finance-grid">
             <form className="agent-subform" onSubmit={event => { event.preventDefault(); run(request._id, 'fee', () => recordStorageFee(request._id, fee, authToken)); }}>
               <h4>{request.storageFee?.amount ? 'Recorded facility charge' : 'Record storage charge'}</h4>
               {request.storageFee?.amount ? <p className="agent-balance">{money(request.storageFee.amount, request.storageFee.currency)} · {request.storageFee.storageDays} day(s)<br /><small>{request.storageFee.description}</small></p> : <>
@@ -138,4 +138,4 @@ export default function AgentDashboard() {
 }
 
 function Metric({ label, value }) { return <article className="agent-metric"><span>{label}</span><strong>{Number(value || 0).toLocaleString()}</strong></article> }
-function Field({ label, value, onChange, type = 'text', required = false }) { return <label>{label}<input type={type} value={value} onChange={e => onChange(e.target.value)} required={required} min={type === 'number' ? '0.01' : undefined} step={type === 'number' ? '0.01' : undefined} /></label> }
+function Field({ label, value, onChange, type = 'text', required = false }) { return <label>{label}<input type={type} value={value} onChange={e => onChange(e.target.value)} required={required} min={type === 'number' ? '0.01' : undefined} minLength={type === 'password' ? 10 : undefined} step={type === 'number' ? '0.01' : undefined} /></label> }
