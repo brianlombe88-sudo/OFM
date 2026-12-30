@@ -2,8 +2,7 @@ const STORAGE_TRANSITIONS = Object.freeze({
   requested: ['approved', 'rejected', 'cancelled'],
   approved: ['received'],
   received: ['stored'],
-  stored: ['dispatched', 'collected'],
-  dispatched: ['collected'],
+  stored: ['collected'],
   collected: [],
   rejected: [],
   cancelled: []
