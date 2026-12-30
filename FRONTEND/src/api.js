@@ -569,3 +569,76 @@ export async function getSecurityListings(token, params = {}) {
   const query = new URLSearchParams(params);
   return adminSecurityRequest(`/listings?${query}`, token);
 }
+
+
+// Phase 12 · facility agent operations and controlled account onboarding
+export async function getAgentDashboard(token) {
+  const response = await fetch(`${API_URL}/api/storage/agent/dashboard`, { headers: { Authorization: `Bearer ${token}` } })
+  return parseApiResponse(response)
+}
+export async function createAgentAccount(payload, token) {
+  const response = await fetch(`${API_URL}/api/storage/agent/accounts`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(payload)
+  })
+  return parseApiResponse(response)
+}
+export async function recordStorageFee(id, payload, token) {
+  const response = await fetch(`${API_URL}/api/storage/agent/requests/${id}/fee`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(payload)
+  })
+  return parseApiResponse(response)
+}
+export async function confirmStoragePayment(id, payload, token) {
+  const response = await fetch(`${API_URL}/api/storage/agent/requests/${id}/payments`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(payload)
+  })
+  return parseApiResponse(response)
+}
+export async function createAdminAccount(payload, token) {
+  const response = await fetch(`${API_URL}/api/admin/accounts`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(payload)
+  })
+  return parseApiResponse(response)
+}
+
+export async function assignStorageAgent(id, agentEmail, token) {
+  const response = await fetch(`${API_URL}/api/storage/facilities/${id}/agent`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ agentEmail })
+  })
+  return parseApiResponse(response)
+}
+
+
+// Phase 12 · private agent invitations and administrator-only approval
+export async function createAgentInvitation(email, token) {
+  const response = await fetch(`${API_URL}/api/storage/agent/invitations`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ email })
+  })
+  return { ...(await parseApiResponse(response)), statusCode: response.status }
+}
+export async function acceptAgentInvitation(payload) {
+  const response = await fetch(`${API_URL}/api/storage/agent-invitations/accept`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+  })
+  return { ...(await parseApiResponse(response)), statusCode: response.status }
+}
+export async function getPendingAgentApprovals(token) {
+  const response = await fetch(`${API_URL}/api/admin/agent-approvals`, { headers: { Authorization: `Bearer ${token}` } })
+  return { ...(await parseApiResponse(response)), statusCode: response.status }
+}
+export async function reviewAgentApproval(id, action, token) {
+  const response = await fetch(`${API_URL}/api/admin/agent-approvals/${id}`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ action })
+  })
+  return { ...(await parseApiResponse(response)), statusCode: response.status }
+}
+
+
+export async function revokeAgentInvitation(id, token) {
+  const response = await fetch(`${API_URL}/api/storage/agent/invitations/${id}/revoke`, {
+    method: 'PATCH', headers: { Authorization: `Bearer ${token}` }
+  })
+  return { ...(await parseApiResponse(response)), statusCode: response.status }
+}

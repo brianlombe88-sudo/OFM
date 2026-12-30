@@ -3,13 +3,13 @@ import { Link, useSearchParams } from 'react-router-dom'
 import {
   getOrders, getStorageFacilities, getManagedStorageFacilities, getMyStorageFacilities,
   getStorageRequests, createStorageRequest, updateStorageRequest,
-  createStorageFacility, updateStorageFacility
+  createStorageFacility, updateStorageFacility, assignStorageAgent
 } from '../api'
 
 const statusText = {
   requested: 'Awaiting facility review', approved: 'Approved · awaiting delivery',
   received: 'Received by facility', stored: 'Stored · ready for collection',
-  collected: 'Collected', rejected: 'Declined', cancelled: 'Cancelled'
+  dispatched: 'Dispatched · awaiting buyer confirmation', collected: 'Collected', rejected: 'Declined', cancelled: 'Cancelled'
 }
 const eligible = ['processing', 'ready']
 
@@ -115,6 +115,20 @@ export default function StorageNetwork() {
     finally { setBusy('') }
   }
 
+
+  async function assignAgent(facilityId) {
+    const email = window.prompt('Enter the email address of the authorised OFM facility agent:')
+    if (!email) return
+    setBusy(facilityId); setError(''); setNotice('')
+    try {
+      const result = await assignStorageAgent(facilityId, email, token)
+      if (!result.facility) throw new Error(result.message || 'Agent could not be assigned.')
+      setNotice(result.message || 'Agent assigned.')
+      await load()
+    } catch (err) { setError(err.message || 'Agent could not be assigned.') }
+    finally { setBusy('') }
+  }
+
   async function changeFacilityStatus(id, status) {
     setBusy(id); setError(''); setNotice('')
     try {
@@ -141,8 +155,8 @@ export default function StorageNetwork() {
     {notice && <div role="status" className="mb-4 rounded-xl bg-green-50 p-3 text-sm text-green-900">{notice}</div>}
     {error && <div role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</div>}
 
-    {isAdmin && <section className="surface-card mb-6 p-5">
-      <p className="section-kicker">Administration</p><h2 className="mb-4 text-xl font-bold">Register a participating facility</h2>
+    {(isAdmin || isAgent) && <section className="surface-card mb-6 p-5">
+      <p className="section-kicker">{isAdmin ? 'Administration' : 'Facility agent registration'}</p><h2 className="mb-2 text-xl font-bold">Register a participating facility</h2><p className="mb-4 text-sm text-gray-600">{isAdmin ? 'Administrator registrations are activated immediately. You can review and manage all facilities below.' : 'Your facility submission will remain pending until an administrator verifies and approves it.'}</p>
       <form onSubmit={registerFacility} className="grid gap-3 sm:grid-cols-2">
         <Field label="Facility name" value={facilityForm.name} onChange={v => setFacilityForm({...facilityForm,name:v})} required />
         <Field label="Market name" value={facilityForm.marketName} onChange={v => setFacilityForm({...facilityForm,marketName:v})} required />
@@ -151,7 +165,7 @@ export default function StorageNetwork() {
         <Field label="Town" value={facilityForm.town} onChange={v => setFacilityForm({...facilityForm,town:v})} required />
         <Field label="Physical address / market section" value={facilityForm.address} onChange={v => setFacilityForm({...facilityForm,address:v})} required />
         <Field label="Contact phone (optional)" value={facilityForm.contactPhone} onChange={v => setFacilityForm({...facilityForm,contactPhone:v})} />
-        <Field label="Facility agent email (existing OFM account)" value={facilityForm.agentEmail} onChange={v => setFacilityForm({...facilityForm,agentEmail:v})} type="email" />
+        <Field label="Authorised facility agent email" value={facilityForm.agentEmail} onChange={v => setFacilityForm({...facilityForm,agentEmail:v})} type="email" />
         <label className="grid gap-1 text-sm font-semibold">Storage capacity
           <input className="form-control" type="number" min="0.01" step="0.01" value={facilityForm.capacity} onChange={e => setFacilityForm({...facilityForm,capacity:e.target.value})} required />
         </label>
@@ -160,7 +174,7 @@ export default function StorageNetwork() {
             {['kg','tonnes','crates','bags','boxes','units'].map(unit => <option key={unit}>{unit}</option>)}
           </select>
         </label>
-        <div className="sm:col-span-2"><button className="btn-primary" disabled={busy === 'facility'}>{busy === 'facility' ? 'Registering…' : 'Register facility as pending'}</button></div>
+        <div className="sm:col-span-2"><button className="btn-primary" disabled={busy === 'facility'}>{busy === 'facility' ? 'Registering…' : isAdmin ? 'Register and activate facility' : 'Submit facility for approval'}</button></div>
       </form>
     </section>}
 
@@ -203,6 +217,7 @@ export default function StorageNetwork() {
               {facility.status === 'suspended' && <button className="btn-secondary" disabled={busy === facility._id} onClick={() => changeFacilityStatus(facility._id,'pending')}>Return to pending</button>}
             </div>}
             {isAdmin && facility.agents?.length > 0 && <p className="mt-3 text-xs text-gray-500">Agent: {facility.agents.map(agent => agent.name).join(', ')}</p>}
+            {isAdmin && <button className="btn-secondary mt-3" disabled={busy === facility._id} onClick={() => assignAgent(facility._id)}>Assign facility agent</button>}
           </article>)}
         </div> : <div className="surface-card p-6 text-sm text-gray-600">{isAdmin ? 'No facilities have been registered yet.' : isAgent ? 'No active facilities are assigned to this account.' : 'No participating facilities are currently activated.'}</div>}
       </section>}
@@ -211,7 +226,7 @@ export default function StorageNetwork() {
         <div className="mb-3"><p className="section-kicker">{isAgent ? 'Facility operations' : 'Order-linked records'}</p><h2 className="text-2xl font-bold">Storage requests</h2></div>
         {requests.length ? <div className="grid gap-3">
           {requests.map(request => {
-            const agentActions = request.status === 'requested' ? [['approve','Approve'],['reject','Decline']] : request.status === 'approved' ? [['receive','Record received']] : request.status === 'received' ? [['store','Mark stored']] : request.status === 'stored' ? [['collect','Confirm collection']] : []
+            const agentActions = request.status === 'requested' ? [['approve','Approve'],['reject','Decline']] : request.status === 'approved' ? [['receive','Record received']] : request.status === 'received' ? [['store','Mark stored']] : request.status === 'stored' ? [['dispatch','Mark dispatched'],['collect','Confirm collection']] : request.status === 'dispatched' ? [['collect','Confirm collection']] : []
             return <article key={request._id} className="surface-card p-5">
               <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="section-kicker">{request.productTitle}</p><h3 className="text-lg font-bold">{request.quantity} {request.unit}</h3><p className="text-sm text-gray-600">{request.facility?.name} · {request.facility?.marketName}</p></div><span className="status-pill">{statusText[request.status] || request.status}</span></div>
               <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
@@ -220,8 +235,10 @@ export default function StorageNetwork() {
                 <p>Requested: <strong>{new Date(request.createdAt).toLocaleDateString()}</strong></p>
               </div>
               {request.collectionReference && <div className="mt-3 rounded-lg border border-green-200 bg-green-50 p-3 text-sm"><span className="text-green-900">Collection reference</span><p className="font-mono text-lg font-bold tracking-wider text-green-950">{request.collectionReference}</p><p className="text-xs text-green-900">Keep this reference for collection. Present it to the facility agent.</p></div>}
+              {request.storageFee?.amount > 0 && <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm"><strong>Facility charge: {request.storageFee.currency} {Number(request.storageFee.amount).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</strong><p className="text-xs text-gray-700">{request.storageFee.description} · {request.storageFee.storageDays} day(s) · Payment: {request.storagePaymentStatus || 'unpaid'}</p></div>}
               {request.buyerNote && <p className="mt-3 text-sm text-gray-600">Buyer note: {request.buyerNote}</p>}
               {isBuyer && request.status === 'requested' && <button className="mt-3 text-sm font-semibold text-red-700" disabled={busy === request._id} onClick={() => actOnRequest(request._id,'cancel')}>Cancel request</button>}
+              {isBuyer && ['stored','dispatched'].includes(request.status) && <button className="btn-primary mt-3" disabled={busy === request._id} onClick={() => actOnRequest(request._id,'confirm_collection')}>{busy === request._id ? 'Confirming…' : 'Confirm I collected my goods'}</button>}
               {(isAgent || isAdmin) && agentActions.length > 0 && <div className="mt-4 flex flex-wrap gap-2">{agentActions.map(([action,label]) => <button key={action} className={action === 'approve' ? 'btn-primary' : 'btn-secondary'} disabled={busy === request._id} onClick={() => actOnRequest(request._id,action)}>{busy === request._id ? 'Updating…' : label}</button>)}</div>}
             </article>
           })}
