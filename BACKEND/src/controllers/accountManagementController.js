@@ -115,6 +115,7 @@ async function createAgentInvitation(req, res) {
 
 async function acceptAgentInvitation(req, res) {
   let invitation;
+  let accountCreated = false;
   try {
     const token = typeof req.body?.token === 'string' ? req.body.token : '';
     const email = clean(req.body?.email).toLowerCase();
@@ -149,6 +150,7 @@ async function acceptAgentInvitation(req, res) {
       registrationSource: 'invitation',
       invitedBy: invitation.createdBy
     });
+    accountCreated = true;
 
     await AdminAuditLog.create({
       actor: invitation.createdBy,
@@ -163,7 +165,7 @@ async function acceptAgentInvitation(req, res) {
       message: 'Your registration has been submitted. Your account will remain inactive until an administrator approves it.'
     });
   } catch (error) {
-    if (invitation?._id) {
+    if (invitation?._id && !accountCreated) {
       await AgentInvitation.updateOne(
         { _id: invitation._id, status: 'used' },
         { $set: { status: 'pending' }, $unset: { usedAt: 1 } }
