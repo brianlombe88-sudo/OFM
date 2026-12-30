@@ -17,6 +17,9 @@ import BuyerDashboard from './pages/BuyerDashboard'
 import TransporterDashboard from './pages/TransporterDashboard'
 import AdminDashboard from './pages/AdminDashboard'
 import AdminControlCentre from './pages/AdminControlCentre'
+import AdminAccountProvisioning from './pages/AdminAccountProvisioning'
+import AdminAgentApprovals from './pages/AdminAgentApprovals'
+import AgentInvite from './pages/AgentInvite'
 import Login from './pages/Login'
 import OwnerSetup from './pages/OwnerSetup'
 import Register from './pages/Register'
@@ -46,6 +49,9 @@ export default function App() {
           <Route path="/transporter-dashboard" element={<RoleGate allowedRoles={['transporter']}><TransporterDashboard /></RoleGate>} />
           <Route path="/admin-dashboard" element={<RoleGate allowedRoles={['admin']}><AdminDashboard /></RoleGate>} />
           <Route path="/admin-control" element={<RoleGate allowedRoles={['admin']}><AdminControlCentre /></RoleGate>} />
+          <Route path="/admin-accounts" element={<RoleGate allowedRoles={['admin']}><AdminAccountProvisioning /></RoleGate>} />
+          <Route path="/admin-agent-approvals" element={<RoleGate allowedRoles={['admin']}><AdminAgentApprovals /></RoleGate>} />
+          <Route path="/agent-invite/:token" element={<AgentInvite />} />
           <Route path="/login" element={<Login />} />
           <Route path="/owner-setup" element={<OwnerSetup />} />
           <Route path="/register" element={<Register />} />
