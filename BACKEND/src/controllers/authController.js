@@ -6,7 +6,7 @@ const { SUPPORTED_CURRENCIES, DEFAULT_CURRENCY } = require('../constants/currenc
 const { getJwtSecret } = require('../services/jwtSecret');
 const { recordFailedLogin, recordSuccessfulLogin } = require('../services/securityMonitor');
 
-const validRoles = ['buyer', 'marketeer', 'agent'];
+const validRoles = ['buyer', 'farmer', 'marketeer', 'transporter', 'agent'];
 const profileFields = new Set(['name', 'phone', 'location', 'bio', 'profilePhoto', 'defaultCurrency']);
 const profileLocationFields = new Set(['province', 'district', 'town', 'address']);
 
