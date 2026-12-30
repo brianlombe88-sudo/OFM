@@ -3,7 +3,7 @@ const User = require('../models/User');
 const { encryptDocument, decryptDocument } = require('../services/identityDocumentVault');
 
 const ALLOWED_KINDS = ['identity_document', 'selfie', 'vehicle_document', 'driver_document'];
-const MAX_FILE_BYTES = 4 * 1024 * 1024;
+const MAX_FILE_BYTES = 1024 * 1024;
 
 function decodeUpload(file) {
   if (!file || typeof file !== 'object' || !ALLOWED_KINDS.includes(file.kind) ||
@@ -15,7 +15,7 @@ function decodeUpload(file) {
   if (!match) throw new Error('The uploaded file format is not supported.');
   const mimeType = match[1];
   const buffer = Buffer.from(match[2], 'base64');
-  if (!buffer.length || buffer.length > MAX_FILE_BYTES) throw new Error('Each file must be smaller than 4 MB.');
+  if (!buffer.length || buffer.length > MAX_FILE_BYTES) throw new Error('Each file must be 1 MB or smaller.');
   const isJpeg = mimeType === 'image/jpeg' && buffer.length > 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
   const isPng = mimeType === 'image/png' && buffer.length > 8 && buffer.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
   const isPdf = file.kind !== 'selfie' && mimeType === 'application/pdf' && buffer.subarray(0, 5).toString('ascii') === '%PDF-';
