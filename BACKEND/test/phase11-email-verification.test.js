@@ -14,7 +14,7 @@ test('new accounts have email and identity verification fields that default to u
 
 test('email verification records store a hash rather than the six-digit code', () => {
   assert.ok(EmailVerification.schema.path('codeHash'));
-  assert.equal(EmailVerification.schema.path('code').instance, undefined);
+  assert.equal(EmailVerification.schema.path('code'), undefined);
   assert.equal(EmailVerification.schema.path('expiresAt').options.expires, 0);
 });
 
