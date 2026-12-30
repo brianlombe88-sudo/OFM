@@ -6,7 +6,7 @@ const { SUPPORTED_CURRENCIES, DEFAULT_CURRENCY } = require('../constants/currenc
 const { getJwtSecret } = require('../services/jwtSecret');
 const { recordFailedLogin, recordSuccessfulLogin } = require('../services/securityMonitor');
 
-const validRoles = ['buyer', 'farmer', 'marketeer', 'transporter'];
+const validRoles = ['buyer', 'marketeer', 'agent'];
 const profileFields = new Set(['name', 'phone', 'location', 'bio', 'profilePhoto', 'defaultCurrency']);
 const profileLocationFields = new Set(['province', 'district', 'town', 'address']);
 
@@ -56,6 +56,9 @@ const register = async (req, res) => {
     }
 
     const safeRole = normalizeRole(role);
+    if (['farmer', 'transporter'].includes(String(role || '').trim().toLowerCase())) {
+      return res.status(403).json({ message: 'Farmer and transporter accounts must be created by an administrator.' });
+    }
     
     const existing = await User.findOne({ email: normalizedEmail });
     if (existing) return res.status(400).json({ message: 'Email already registered' });
@@ -66,25 +69,26 @@ const register = async (req, res) => {
       phone: normalizedPhone,
       password,
       role: safeRole,
+      isActive: safeRole !== 'agent',
+      approvalStatus: safeRole === 'agent' ? 'pending' : 'not_required',
+      registrationSource: 'public',
       defaultCurrency: normalizedCurrency,
       location
     });
     
-    const token = jwt.sign(
-      { id: user._id }, 
-      jwtSecret,
-      { expiresIn: '30d' }
-    );
-    
+    if (safeRole === 'agent') {
+      return res.status(201).json({
+        message: 'Agent registration received. Your account is pending administrator approval. You can sign in after it is approved.',
+        pendingApproval: true
+      });
+    }
+
+    const token = jwt.sign({ id: user._id }, jwtSecret, { expiresIn: '30d' });
     res.status(201).json({
       token,
       user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        isFacilityAgent: Boolean(user.isFacilityAgent),
-        defaultCurrency: user.defaultCurrency
+        id: user._id, name: user.name, email: user.email, role: user.role,
+        isFacilityAgent: Boolean(user.isFacilityAgent), defaultCurrency: user.defaultCurrency
       }
     });
   } catch (error) {
@@ -124,7 +128,9 @@ const login = async (req, res) => {
       return res.status(401).json({ message: 'Invalid credentials' });
     }
     
-    if (!user.isActive) return res.status(401).json({ message: 'Account deactivated' });
+    if (user.role === 'agent' && user.approvalStatus === 'pending') return res.status(403).json({ message: 'Your agent account is awaiting administrator approval.' });
+    if (user.role === 'agent' && user.approvalStatus !== 'approved') return res.status(403).json({ message: 'Your agent account has not been approved. Please contact OFM administration.' });
+    if (!user.isActive) return res.status(401).json({ message: 'Account deactivated. Please contact OFM administration.' });
     await recordSuccessfulLogin(req, user);
     
     const token = jwt.sign(
