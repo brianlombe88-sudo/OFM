@@ -113,6 +113,13 @@ export default function AdminControlCentre() {
         <div className="acc-hero-mark" aria-hidden="true">OFM</div>
       </header>
 
+      <section aria-label="Agent and facility management" style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(190px,1fr))',gap:'12px',margin:'18px 0 22px'}}>
+        <button type="button" onClick={() => navigate('/admin-accounts')} style={{padding:'14px 16px',borderRadius:'12px',background:'#204532',color:'#fff',fontWeight:700,textAlign:'left'}}>＋ Create or invite agents <small style={{display:'block',fontWeight:400,opacity:.85}}>Also provision farmer and transporter accounts</small></button>
+        <button type="button" onClick={() => navigate('/admin-agent-approvals')} style={{padding:'14px 16px',borderRadius:'12px',background:'#e9efe8',color:'#204532',fontWeight:700,textAlign:'left'}}>Review agent approvals <small style={{display:'block',fontWeight:400,opacity:.85}}>Approve or reject pending agents</small></button>
+        <button type="button" onClick={() => navigate('/storage')} style={{padding:'14px 16px',borderRadius:'12px',background:'#f3ead7',color:'#493c20',fontWeight:700,textAlign:'left'}}>Manage storage facilities <small style={{display:'block',fontWeight:400,opacity:.85}}>Register facilities and assign agents</small></button>
+        <button type="button" onClick={() => navigate('/admin-dashboard')} style={{padding:'14px 16px',borderRadius:'12px',background:'#f1f3f0',color:'#24382d',fontWeight:700,textAlign:'left'}}>Open admin overview <small style={{display:'block',fontWeight:400,opacity:.85}}>Marketplace intelligence dashboard</small></button>
+      </section>
+
       <nav className="acc-tabs" aria-label="Admin control sections">
         {tabs.map(([id, label]) => <button key={id} type="button" className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>{label}</button>)}
       </nav>
