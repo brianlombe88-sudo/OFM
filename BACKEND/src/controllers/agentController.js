@@ -4,6 +4,8 @@ const StorageFacility = require('../models/StorageFacility');
 const StorageRequest = require('../models/StorageRequest');
 const AdminAuditLog = require('../models/AdminAuditLog');
 const Notification = require('../models/Notification');
+const AgentInvitation = require('../models/AgentInvitation');
+const crypto = require('crypto');
 const { SUPPORTED_CURRENCIES } = require('../constants/currencies');
 
 const validEmail = value => typeof value === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
@@ -27,7 +29,7 @@ async function createAccount(req, res, allowedRoles, createdByRole) {
     }
     const user = await User.create({
       name: clean(name), email: normalizedEmail, phone: clean(phone), password,
-      role: selectedRole, isActive: true, isFacilityAgent: selectedRole === 'agent'
+      role: selectedRole, isActive: selectedRole !== 'agent', isFacilityAgent: false
     });
     await AdminAuditLog.create({
       actor: req.user._id,
@@ -39,7 +41,7 @@ async function createAccount(req, res, allowedRoles, createdByRole) {
     });
     return res.status(201).json({
       message: selectedRole === 'agent'
-        ? 'Facility agent account created. Assign the agent to a facility before they can manage storage operations.'
+        ? 'Agent account created as pending. An administrator must approve and activate it before sign-in.'
         : 'Account created. Share the initial credentials privately with the account holder.',
       user: { _id: user._id, name: user.name, email: user.email, phone: user.phone, role: user.role, isFacilityAgent: user.isFacilityAgent, isActive: user.isActive }
     });
@@ -59,6 +61,109 @@ async function createAgentAccount(req, res) {
     return res.status(403).json({ message: 'Authorised facility agent access is required.' });
   }
   return createAccount(req, res, ['farmer', 'transporter'], 'agent');
+}
+
+
+const inviteBaseUrl = () => (process.env.OFM_PUBLIC_APP_URL || 'https://ofm-nine.vercel.app').replace(/\/$/, '');
+
+async function createAgentInvitation(req, res) {
+  try {
+    const email = clean(req.body?.email).toLowerCase();
+    if (!validEmail(email)) return res.status(400).json({ message: 'Enter a valid email address.' });
+    if (await User.exists({ email })) return res.status(409).json({ message: 'An OFM account already uses that email address.' });
+    const existing = await AgentInvitation.findOne({ email, status: 'pending', expiresAt: { $gt: new Date() } });
+    if (existing) return res.status(409).json({ message: 'An active invitation already exists for this email address.' });
+    const rawToken = crypto.randomBytes(32).toString('hex');
+    const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+    const invitation = await AgentInvitation.create({
+      email, tokenHash, createdBy: req.user._id, createdByRole: req.user.role,
+      expiresAt: new Date(Date.now() + 72 * 60 * 60 * 1000), status: 'pending'
+    });
+    const registrationUrl = inviteBaseUrl() + '/agent-invite/' + rawToken;
+    await AdminAuditLog.create({
+      actor: req.user._id, action: 'agent_invitation_created', targetType: 'agent_invitation',
+      targetId: invitation._id, reason: 'Private agent invitation created.',
+      metadata: { email, createdByRole: req.user.role, expiresAt: invitation.expiresAt }
+    });
+    return res.status(201).json({ message: 'Private invitation link created. Share it only with the intended recipient; it expires in 72 hours.', invitation: { email, expiresAt: invitation.expiresAt, registrationUrl } });
+  } catch (error) {
+    console.error('Agent invitation failed:', error.message);
+    return res.status(500).json({ message: 'Unable to create an agent invitation.' });
+  }
+}
+
+async function acceptAgentInvitation(req, res) {
+  try {
+    const token = typeof req.body?.token === 'string' ? req.body.token : '';
+    const email = clean(req.body?.email).toLowerCase();
+    const { name, phone, password } = req.body || {};
+    if (!/^[a-f0-9]{64}$/.test(token) || !validEmail(email) ||
+        typeof name !== 'string' || !clean(name) || clean(name).length > 100 ||
+        clean(phone).length < 6 || clean(phone).length > 40 ||
+        typeof password !== 'string' || password.length < 10 || password.length > 128) {
+      return res.status(400).json({ message: 'Complete all details and use a password of at least 10 characters.' });
+    }
+    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+    const invitation = await AgentInvitation.findOneAndUpdate(
+      { tokenHash, email, status: 'pending', expiresAt: { $gt: new Date() } },
+      { $set: { status: 'used', usedAt: new Date() } }, { new: true }
+    );
+    if (!invitation) return res.status(410).json({ message: 'This invitation is invalid, expired, already used or assigned to another email.' });
+    if (await User.exists({ email })) {
+      invitation.status = 'pending'; invitation.usedAt = undefined; await invitation.save();
+      return res.status(409).json({ message: 'An OFM account already uses this email address.' });
+    }
+    const user = await User.create({ name: clean(name), email, phone: clean(phone), password, role: 'agent', isActive: false, isFacilityAgent: false });
+    await AdminAuditLog.create({
+      actor: invitation.createdBy, action: 'agent_registration_submitted', targetType: 'user',
+      targetId: user._id, reason: 'Agent registered through a private invitation and is awaiting administrator approval.',
+      metadata: { email, invitationId: invitation._id }
+    });
+    return res.status(201).json({ message: 'Registration submitted. Your account will remain inactive until an OFM administrator approves it.' });
+  } catch (error) {
+    if (error.code === 11000) return res.status(409).json({ message: 'An OFM account already uses this email address.' });
+    console.error('Agent invitation acceptance failed:', error.message);
+    return res.status(500).json({ message: 'Unable to complete agent registration.' });
+  }
+}
+
+async function listPendingAgents(req, res) {
+  try {
+    const users = await User.find({ role: 'agent', isActive: false, isAdminDeleted: { $ne: true } })
+      .select('name email phone createdAt').sort({ createdAt: 1 }).limit(200);
+    const invitations = await AgentInvitation.find({ status: 'pending', expiresAt: { $gt: new Date() } })
+      .select('email createdByRole createdAt expiresAt').sort({ createdAt: -1 }).limit(200);
+    res.json({ users, invitations });
+  } catch (error) { res.status(500).json({ message: 'Unable to load pending agent approvals.' }); }
+}
+
+async function reviewAgent(req, res) {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(400).json({ message: 'Invalid agent account.' });
+    const action = req.body?.action;
+    if (!['approve', 'reject'].includes(action)) return res.status(400).json({ message: 'Choose approve or reject.' });
+    const user = await User.findOne({ _id: req.params.id, role: 'agent', isActive: false });
+    if (!user) return res.status(404).json({ message: 'Pending agent account not found.' });
+    if (action === 'approve') {
+      user.isActive = true;
+      user.isFacilityAgent = true;
+      await user.save();
+    } else {
+      user.isActive = false;
+      user.isFacilityAgent = false;
+      user.adminActionReason = 'Agent registration rejected by administrator.';
+      await user.save();
+    }
+    await AdminAuditLog.create({
+      actor: req.user._id, action: action === 'approve' ? 'agent_account_approved' : 'agent_account_rejected',
+      targetType: 'user', targetId: user._id, reason: 'Administrator-only agent account review.',
+      metadata: { email: user.email, role: user.role }
+    });
+    res.json({ message: action === 'approve' ? 'Agent approved and activated.' : 'Agent registration rejected.', user: { _id: user._id, email: user.email, isActive: user.isActive, isFacilityAgent: user.isFacilityAgent } });
+  } catch (error) {
+    console.error('Agent review failed:', error.message);
+    res.status(500).json({ message: 'Unable to review this agent account.' });
+  }
 }
 
 async function getAgentDashboard(req, res) {
@@ -180,4 +285,4 @@ async function confirmStoragePayment(req, res) {
   }
 }
 
-module.exports = { createAdminAccount, createAgentAccount, getAgentDashboard, recordStorageFee, confirmStoragePayment };
+module.exports = { createAdminAccount, createAgentAccount, createAgentInvitation, acceptAgentInvitation, listPendingAgents, reviewAgent, getAgentDashboard, recordStorageFee, confirmStoragePayment };
