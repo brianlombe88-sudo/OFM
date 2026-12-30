@@ -64,7 +64,7 @@ export default function AgentDashboard() {
   async function inviteAgent(event) {
     event.preventDefault()
     setBusy('invite'); setError(''); setNotice(''); setInviteLink('')
-    try { const result = await createAgentInvitation(inviteEmail, authToken); if (!result.invitation?.registrationUrl) throw new Error(result.message || 'Invitation could not be created.'); setInviteLink(result.invitation.registrationUrl); setInviteEmail(''); setNotice(result.message || 'Invitation link created.') }
+    try { const result = await createAgentInvitation(inviteEmail, authToken); if (!result.invitation?.token) throw new Error(result.message || 'Invitation could not be created.'); setInviteLink(window.location.origin + '/agent-invite/' + result.invitation.token); setInviteEmail(''); setNotice(result.message || 'Invitation link created.') }
     catch (err) { setError(err.message || 'Invitation could not be created.') }
     finally { setBusy('') }
   }
