@@ -88,6 +88,11 @@ app.use(cors({
   maxAge: 600
 }));
 // Only the Vercel edge gateway may reach marketplace API routes. Public / and /health stay available.
+// Narrow server-to-server read-only bridge. It is disabled unless explicitly enabled.
+app.use('/internal/testing', require('./routes/testingReadBridge'));
+app.use('/internal/production', createGatewaySecretGuard(), require('./routes/productionReadBridge'));
+
+// Only the Vercel edge gateway may reach marketplace API routes. Public / and /health stay available.
 app.use('/api', createGatewaySecretGuard());
 app.use('/api', apiRateLimit);
 app.use('/api/auth/login', loginRateLimit);
