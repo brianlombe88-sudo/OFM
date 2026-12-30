@@ -13,6 +13,70 @@ async function audit(req, action, targetType, targetId, reason, metadata = {}) {
   await AdminAuditLog.create({ actor: req.user._id, action, targetType, targetId, reason, metadata });
 }
 
+
+const listPendingAgents = async (req, res) => {
+  try {
+    const agents = await User.find({ role: 'agent', approvalStatus: 'pending' })
+      .select('-password').sort({ createdAt: 1 }).limit(100).lean();
+    res.json({ agents });
+  } catch (error) {
+    res.status(500).json({ message: 'Unable to load pending agent registrations.' });
+  }
+};
+
+const createManagedAccount = async (req, res) => {
+  try {
+    const { name, email, phone, password, role } = req.body || {};
+    const allowedRoles = ['agent', 'farmer', 'transporter'];
+    if (!allowedRoles.includes(role) || typeof name !== 'string' || !name.trim() ||
+        typeof email !== 'string' || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email.trim()) ||
+        typeof phone !== 'string' || phone.trim().length < 6 ||
+        typeof password !== 'string' || password.length < 8 || password.length > 128) {
+      return res.status(400).json({ message: 'Provide a valid name, email, phone, account type and password of at least 8 characters.' });
+    }
+    const normalizedEmail = email.trim().toLowerCase();
+    if (await User.findOne({ email: normalizedEmail })) return res.status(409).json({ message: 'That email address is already registered.' });
+    const user = await User.create({
+      name: name.trim(), email: normalizedEmail, phone: phone.trim(), password, role,
+      isActive: true, approvalStatus: role === 'agent' ? 'approved' : 'not_required',
+      approvedAt: role === 'agent' ? new Date() : undefined,
+      approvedBy: role === 'agent' ? req.user._id : undefined,
+      registrationSource: 'admin', createdBy: req.user._id
+    });
+    await audit(req, 'account_created', 'user', user._id, 'Account created by administrator.', { role });
+    res.status(201).json({ message: role === 'agent' ? 'Agent account created and activated.' : `${role} account created.`, user: { _id: user._id, name: user.name, email: user.email, phone: user.phone, role: user.role, isActive: user.isActive, approvalStatus: user.approvalStatus } });
+  } catch (error) {
+    if (error.code === 11000) return res.status(409).json({ message: 'That email address is already registered.' });
+    res.status(500).json({ message: 'Unable to create this account.' });
+  }
+};
+
+const reviewAgent = async (req, res) => {
+  try {
+    const { userId, decision, reason } = req.body || {};
+    const note = cleanReason(reason);
+    if (!validId(userId) || !['approve', 'reject'].includes(decision) || note.length < 8) {
+      return res.status(400).json({ message: 'Choose approve or reject and provide a reason of at least 8 characters.' });
+    }
+    const agent = await User.findOne({ _id: userId, role: 'agent' });
+    if (!agent) return res.status(404).json({ message: 'Agent account not found.' });
+    if (agent.approvalStatus !== 'pending') return res.status(409).json({ message: 'This agent application has already been reviewed.' });
+    if (decision === 'approve') {
+      agent.approvalStatus = 'approved'; agent.approvedAt = new Date(); agent.approvedBy = req.user._id;
+      agent.isActive = true;
+    } else {
+      agent.approvalStatus = 'rejected'; agent.rejectedAt = new Date(); agent.rejectedBy = req.user._id;
+      agent.isActive = false;
+    }
+    agent.adminActionReason = note;
+    await agent.save();
+    await audit(req, decision === 'approve' ? 'agent_approved' : 'agent_rejected', 'user', agent._id, note);
+    res.json({ message: decision === 'approve' ? 'Agent approved and activated. They can now use the common sign-in page.' : 'Agent application rejected.', agent: { _id: agent._id, name: agent.name, email: agent.email, role: agent.role, isActive: agent.isActive, approvalStatus: agent.approvalStatus } });
+  } catch (error) {
+    res.status(500).json({ message: 'Unable to review this agent application.' });
+  }
+};
+
 const listUsers = async (req, res) => {
   try {
     const page = Math.max(1, Math.min(10000, Number(req.query.page) || 1));
@@ -210,4 +274,4 @@ const listAuditLogs = async (req, res) => {
   }
 };
 
-module.exports = { listUsers, listListings, updateUserStatus, moderateProduct, createFeaturedPromotion, listPromotions, listSecurityAlerts, updateSecurityAlert, listAuditLogs };
+module.exports = { listUsers, listListings, updateUserStatus, moderateProduct, createFeaturedPromotion, listPromotions, listSecurityAlerts, updateSecurityAlert, listAuditLogs, listPendingAgents, createManagedAccount, reviewAgent };
