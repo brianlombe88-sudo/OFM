@@ -7,12 +7,14 @@ const {
   getTransactions
 } = require('../controllers/adminController');
 const { updateUserStatus, moderateProduct } = require('../controllers/adminSecurityController');
+const { createAdminAccount } = require('../controllers/agentController');
 const { auth, admin } = require('../middleware/auth');
 
 router.get('/dashboard', auth, admin, getDashboardStats);
 router.get('/users', auth, admin, getUsers);
 router.get('/products', auth, admin, getProducts);
 router.get('/transactions', auth, admin, getTransactions);
+router.post('/accounts', auth, admin, createAdminAccount);
 
 // Compatibility routes now use reason-required, audited and reversible enforcement.
 router.post('/suspend-user', auth, admin, (req, res, next) => {
