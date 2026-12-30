@@ -69,6 +69,7 @@ export default function AdminDashboard() {
         <div className="intel-hero-meta">
           <span className="intel-live-dot" /> DATABASE CONNECTED
           <small>Reporting window · Last 30 days</small>
+          <button type="button" onClick={() => navigate('/admin-control')}>Account management</button>
           <button type="button" onClick={() => load(true)} disabled={refreshing}>
             <span aria-hidden="true">↻</span> {refreshing ? 'Updating…' : 'Refresh insights'}
           </button>
