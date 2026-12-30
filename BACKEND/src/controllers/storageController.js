@@ -202,6 +202,12 @@ async function updateRequest(req, res) {
       request.status = 'stored';
     } else if (action === 'dispatch' && (isAgent || isAdmin) && request.status === 'stored') {
       request.status = 'dispatched';
+    } else if (action === 'confirm_collection' && isBuyer && ['stored', 'dispatched'].includes(request.status)) {
+      request.status = 'collected';
+      if (request.capacityReserved) {
+        await StorageFacility.updateOne({ _id: facility._id }, { $inc: { reservedCapacity: -request.quantity } });
+        request.capacityReserved = false;
+      }
     } else if (action === 'collect' && (isAgent || isAdmin) && ['stored', 'dispatched'].includes(request.status)) {
       request.status = 'collected';
       if (request.capacityReserved) {
