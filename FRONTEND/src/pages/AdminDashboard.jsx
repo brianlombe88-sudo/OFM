@@ -69,6 +69,7 @@ export default function AdminDashboard() {
             <button className="btn-secondary" type="button" onClick={() => navigate('/admin-accounts')}>Create or invite accounts</button>
             <button className="btn-secondary" type="button" onClick={() => navigate('/admin-agent-approvals')}>Review agent applications</button>
             <button className="btn-secondary" type="button" onClick={() => navigate('/admin-control')}>Control &amp; Security Centre</button>
+            <button className="btn-secondary" type="button" onClick={() => navigate('/storage')}>Manage storage facilities</button>
           </div>
         </div>
         <div className="intel-hero-meta">
