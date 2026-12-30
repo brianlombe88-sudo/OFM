@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   getAgentDashboard, createAgentAccount, updateStorageRequest,
-  recordStorageFee, confirmStoragePayment
+  recordStorageFee, confirmStoragePayment, createAgentInvitation
 } from '../api'
 import './AgentDashboard.css'
 
@@ -21,6 +21,8 @@ export default function AgentDashboard() {
   const [account, setAccount] = useState({ name: '', email: '', phone: '', role: 'farmer', password: '' })
   const [feeForms, setFeeForms] = useState({})
   const [paymentForms, setPaymentForms] = useState({})
+  const [inviteEmail, setInviteEmail] = useState('')
+  const [inviteLink, setInviteLink] = useState('')
 
   const load = useCallback(async () => {
     setError('')
@@ -59,6 +61,14 @@ export default function AgentDashboard() {
     })
   }
 
+  async function inviteAgent(event) {
+    event.preventDefault()
+    setBusy('invite'); setError(''); setNotice(''); setInviteLink('')
+    try { const result = await createAgentInvitation(inviteEmail, authToken); if (!result.invitation?.registrationUrl) throw new Error(result.message || 'Invitation could not be created.'); setInviteLink(result.invitation.registrationUrl); setInviteEmail(''); setNotice(result.message || 'Invitation link created.') }
+    catch (err) { setError(err.message || 'Invitation could not be created.') }
+    finally { setBusy('') }
+  }
+
   const updateFee = (id, field, value) => setFeeForms(current => ({ ...current, [id]: { amount: '', currency: 'ZMW', description: 'Temporary produce storage', storageDays: '1', ...(current[id] || {}), [field]: value } }))
   const updatePayment = (id, field, value) => setPaymentForms(current => ({ ...current, [id]: { amount: '', method: 'cash', reference: '', note: '', ...(current[id] || {}), [field]: value } }))
 
@@ -80,6 +90,12 @@ export default function AgentDashboard() {
     </section>
 
     <section className="agent-panel">
+      <div className="agent-panel-heading"><div><span className="agent-eyebrow">AGENT INVITATIONS</span><h2>Invite another agent</h2><p>Only approved agents can issue invitations. Every invited account remains inactive until an administrator approves it.</p></div></div>
+      <form className="agent-form-grid" onSubmit={inviteAgent}><Field label="Prospective agent email" type="email" value={inviteEmail} onChange={setInviteEmail} required /><div className="agent-form-action"><button className="agent-primary" disabled={busy==='invite'}>{busy==='invite'?'Creating…':'Create private invitation'}</button></div></form>
+      {inviteLink&&<div className="agent-reference mt-3"><p>Invitation link · expires in 72 hours</p><input className="form-control mt-2" readOnly value={inviteLink}/><button type="button" className="agent-secondary mt-2" onClick={()=>navigator.clipboard?.writeText(inviteLink)}>Copy link to share</button></div>}
+    </section>
+
+    <section className="agent-panel">
       <div className="agent-panel-heading"><div><span className="agent-eyebrow">ACCOUNT ONBOARDING</span><h2>Register a farmer or transporter</h2><p>Create accounts only after checking the person's details and confirming their consent.</p></div></div>
       <form className="agent-form-grid" onSubmit={createAccount}>
         <Field label="Full name" value={account.name} onChange={v => setAccount({ ...account, name: v })} required />
@@ -89,11 +105,11 @@ export default function AgentDashboard() {
         <Field label="Initial password (set with the account holder)" type="password" value={account.password} onChange={v => setAccount({ ...account, password: v })} required />
         <div className="agent-form-action"><button className="agent-primary" disabled={busy === 'account'}>{busy === 'account' ? 'Creating account…' : 'Create account'}</button></div>
       </form>
-      <p className="agent-note">Do not reuse your own password. Set the initial password with the account holder present and share it privately. Account creation does not mean OFM has verified the person's identity or farm.</p>
+      <p className="agent-note">Farmer and transporter accounts are created only after checking the person's details and consent. Identity verification and final seller/transporter permissions remain separate administrator responsibilities.</p>
     </section>
 
     <section className="agent-panel">
-      <div className="agent-panel-heading"><div><span className="agent-eyebrow">YOUR LOCATIONS</span><h2>Assigned facilities</h2></div><Link to="/storage" className="agent-text-link">Storage network</Link></div>
+      <div className="agent-panel-heading"><div><span className="agent-eyebrow">YOUR LOCATIONS</span><h2>Assigned facilities</h2><p>Register a new facility through the storage network. Your submission remains pending until an administrator approves it.</p></div><Link to="/storage" className="agent-text-link">Register / manage facilities</Link></div>
       {data.facilities.length ? <div className="agent-facility-grid">{data.facilities.map(f => <article className="agent-facility" key={f._id}><span className={'agent-status ' + f.status}>{f.status}</span><h3>{f.name}</h3><p>{f.marketName}</p><small>{f.location?.town}, {f.location?.district}, {f.location?.province}</small><div className="agent-capacity"><span>Available capacity</span><strong>{Math.max(0, Number(f.capacity || 0) - Number(f.reservedCapacity || 0)).toLocaleString()} / {Number(f.capacity || 0).toLocaleString()} {f.capacityUnit}</strong></div></article>)}</div> : <div className="agent-empty">No facilities are assigned to this account yet. Ask an administrator to assign you to a verified facility.</div>}
     </section>
 
