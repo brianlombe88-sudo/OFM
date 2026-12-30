@@ -155,8 +155,8 @@ export default function StorageNetwork() {
     {notice && <div role="status" className="mb-4 rounded-xl bg-green-50 p-3 text-sm text-green-900">{notice}</div>}
     {error && <div role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</div>}
 
-    {isAdmin && <section className="surface-card mb-6 p-5">
-      <p className="section-kicker">Administration</p><h2 className="mb-4 text-xl font-bold">Register a participating facility</h2>
+    {(isAdmin || isAgent) && <section className="surface-card mb-6 p-5">
+      <p className="section-kicker">{isAdmin ? 'Administration' : 'Facility agent registration'}</p><h2 className="mb-2 text-xl font-bold">Register a participating facility</h2><p className="mb-4 text-sm text-gray-600">{isAdmin ? 'Administrator registrations are activated immediately. You can review and manage all facilities below.' : 'Your facility submission will remain pending until an administrator verifies and approves it.'}</p>
       <form onSubmit={registerFacility} className="grid gap-3 sm:grid-cols-2">
         <Field label="Facility name" value={facilityForm.name} onChange={v => setFacilityForm({...facilityForm,name:v})} required />
         <Field label="Market name" value={facilityForm.marketName} onChange={v => setFacilityForm({...facilityForm,marketName:v})} required />
@@ -174,7 +174,7 @@ export default function StorageNetwork() {
             {['kg','tonnes','crates','bags','boxes','units'].map(unit => <option key={unit}>{unit}</option>)}
           </select>
         </label>
-        <div className="sm:col-span-2"><button className="btn-primary" disabled={busy === 'facility'}>{busy === 'facility' ? 'Registering…' : 'Register facility as pending'}</button></div>
+        <div className="sm:col-span-2"><button className="btn-primary" disabled={busy === 'facility'}>{busy === 'facility' ? 'Registering…' : isAdmin ? 'Register and activate facility' : 'Submit facility for approval'}</button></div>
       </form>
     </section>}
 
