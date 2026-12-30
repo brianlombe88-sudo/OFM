@@ -120,8 +120,8 @@ async function recordStorageFee(req, res) {
         typeof description !== 'string' || !description.trim() || description.trim().length > 160) {
       return res.status(400).json({ message: 'Enter a valid fee, currency, storage duration and fee description.' });
     }
-    if (!['stored', 'dispatched'].includes(request.status)) {
-      return res.status(409).json({ message: 'A storage fee can be recorded after the goods have been stored.' });
+    if (!['stored', 'dispatched', 'collected'].includes(request.status)) {
+      return res.status(409).json({ message: 'A storage fee can be recorded after the goods have been stored or collected.' });
     }
     const paid = (request.storagePayments || []).reduce((sum, item) => sum + Number(item.amount || 0), 0);
     if (paid > 0) return res.status(409).json({ message: 'A fee cannot be changed after a payment has been recorded. Contact an administrator to correct a disputed charge.' });
