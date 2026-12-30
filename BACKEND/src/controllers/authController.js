@@ -59,7 +59,13 @@ const register = async (req, res) => {
     const safeRole = normalizeRole(role);
     
     const existing = await User.findOne({ email: normalizedEmail });
-    if (existing) return res.status(400).json({ message: 'Email already registered' });
+    if (existing) {
+      if (!existing.emailVerified) {
+        await issueEmailCode(existing);
+        return res.status(200).json({ requiresEmailVerification: true, email: existing.email, message: 'This account is awaiting email verification. A new code has been sent.' });
+      }
+      return res.status(400).json({ message: 'Email already registered' });
+    }
     
     const user = await User.create({
       name: normalizedName,
