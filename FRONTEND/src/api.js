@@ -569,3 +569,27 @@ export async function getSecurityListings(token, params = {}) {
   const query = new URLSearchParams(params);
   return adminSecurityRequest(`/listings?${query}`, token);
 }
+// Administrator account provisioning and private agent onboarding.
+export async function createManagedAccount(token, payload) {
+  return adminSecurityRequest('/accounts', token, { method: 'POST', body: JSON.stringify(payload) });
+}
+export async function createAgentInvitation(token, email) {
+  return adminSecurityRequest('/agent-invitations', token, { method: 'POST', body: JSON.stringify({ email }) });
+}
+export async function getPendingAgents(token) {
+  return adminSecurityRequest('/agents/pending', token);
+}
+export async function reviewAgentApplication(token, payload) {
+  return adminSecurityRequest('/agents/review', token, { method: 'PATCH', body: JSON.stringify(payload) });
+}
+export async function revokeAgentInvitation(token, id) {
+  return adminSecurityRequest(`/agent-invitations/${encodeURIComponent(id)}/revoke`, token, { method: 'PATCH' });
+}
+export async function acceptAgentInvitation(payload) {
+  const response = await fetch(`${API_URL}/api/auth/agent-invitations/accept`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+  });
+  const data = await parseApiResponse(response);
+  if (!response.ok) throw new Error(data.message || 'Invitation could not be completed.');
+  return data;
+}
