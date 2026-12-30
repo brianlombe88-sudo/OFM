@@ -5,9 +5,16 @@ const Order = require('../models/Order');
 const StorageFacility = require('../models/StorageFacility');
 const StorageRequest = require('../models/StorageRequest');
 const Notification = require('../models/Notification');
+const AdminAuditLog = require('../models/AdminAuditLog');
 const { canRequestStorage } = require('../services/storageState');
 
 const OPEN_STATUSES = ['requested', 'approved', 'received', 'stored'];
+
+async function auditFacility(actor, action, facility, reason, metadata = {}) {
+  try {
+    await AdminAuditLog.create({ actor, action, targetType: 'system', targetId: facility?._id || null, reason, metadata: { facilityName: facility?.name, marketName: facility?.marketName, ...metadata } });
+  } catch (error) { console.error('Facility audit log failed:', error.message); }
+}
 
 async function notify(user, request, title, message) {
   if (!user) return;
@@ -86,6 +93,7 @@ async function createFacility(req, res) {
       agent.isFacilityAgent = true;
       await agent.save();
     }
+    await auditFacility(req.user._id, isAdmin ? 'facility_registered_by_admin' : 'facility_submitted_by_agent', facility, isAdmin ? 'Administrator registered and activated a storage facility.' : 'Authorised agent submitted a facility for administrator approval.', { status: facility.status });
     const populated = await StorageFacility.findById(facility._id).populate('agents', 'name email phone role');
     res.status(201).json({ facility: populated, message: isAdmin ? 'Facility registered and activated by the administrator.' : 'Facility submitted for administrator approval. It will not accept storage requests until approved.' });
   } catch (error) {
@@ -104,6 +112,7 @@ async function updateFacility(req, res) {
       req.params.id, { $set: { status: body.status } }, { new: true, runValidators: true }
     ).populate('agents', 'name email phone role');
     if (!facility) return res.status(404).json({ message: 'Facility not found.' });
+    await auditFacility(req.user._id, 'facility_status_changed', facility, 'Administrator changed facility approval or operating status.', { status: body.status });
     res.json({ facility, message: `Facility status changed to ${body.status}.` });
   } catch (error) {
     res.status(500).json({ message: 'Unable to update facility.' });
@@ -254,6 +263,7 @@ async function assignFacilityAgent(req, res) {
     if (!agent) return res.status(404).json({ message: 'No active authorised facility agent was found for that email.' });
     if (!facility.agents.some(id => id.equals(agent._id))) facility.agents.push(agent._id);
     await facility.save();
+    await auditFacility(req.user._id, 'facility_agent_assigned', facility, 'Administrator assigned an approved facility agent.', { agentEmail: agent.email });
     const populated = await StorageFacility.findById(facility._id).populate('agents', 'name email phone role');
     res.json({ facility: populated, message: 'Facility agent assigned successfully.' });
   } catch (error) {
