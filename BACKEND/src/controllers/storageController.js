@@ -5,6 +5,7 @@ const Order = require('../models/Order');
 const StorageFacility = require('../models/StorageFacility');
 const StorageRequest = require('../models/StorageRequest');
 const Notification = require('../models/Notification');
+const AdminAuditLog = require('../models/AdminAuditLog');
 const { canRequestStorage } = require('../services/storageState');
 
 const OPEN_STATUSES = ['requested', 'approved', 'received', 'stored'];
@@ -55,55 +56,130 @@ async function createFacility(req, res) {
     const body = req.body || {};
     const required = ['name', 'marketName', 'province', 'district', 'town', 'address', 'capacityUnit'];
     if (required.some(key => typeof body[key] !== 'string' || !body[key].trim()) ||
-        !Number.isFinite(Number(body.capacity)) || Number(body.capacity) <= 0) {
+        !Number.isFinite(Number(body.capacity)) || Number(body.capacity) <= 0 ||
+        Number(body.capacity) > 100000000) {
       return res.status(400).json({ message: 'Complete the facility name, market, location, capacity and capacity unit.' });
     }
+
     let agent = null;
     if (body.agentEmail) {
       if (typeof body.agentEmail !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.agentEmail.trim())) {
-        return res.status(400).json({ message: 'Enter a valid facility agent email.' });
+        return res.status(400).json({ message: 'Enter a valid approved facility agent email.' });
       }
-      agent = await User.findOne({ email: body.agentEmail.trim().toLowerCase(), isActive: true });
-      if (!agent) return res.status(404).json({ message: 'No active OFM account was found for that agent email.' });
-      if (agent.role === 'admin' || agent.role === 'transporter') {
-        return res.status(400).json({ message: 'Choose a buyer, farmer or marketeer account to assign as a facility agent.' });
+      agent = await User.findOne({
+        email: body.agentEmail.trim().toLowerCase(),
+        role: 'agent',
+        isActive: true,
+        isFacilityAgent: true,
+        agentApprovalStatus: 'approved'
+      });
+      if (!agent) {
+        return res.status(404).json({ message: 'No active, administrator-approved OFM agent was found for that email.' });
       }
     }
+
     const facility = await StorageFacility.create({
-      name: body.name.trim(), marketName: body.marketName.trim(),
+      name: body.name.trim(),
+      marketName: body.marketName.trim(),
       location: {
-        province: body.province.trim(), district: body.district.trim(),
-        town: body.town.trim(), address: body.address.trim()
+        province: body.province.trim(),
+        district: body.district.trim(),
+        town: body.town.trim(),
+        address: body.address.trim()
       },
       contactPhone: String(body.contactPhone || '').trim(),
-      capacity: Number(body.capacity), capacityUnit: body.capacityUnit.trim(),
-      agents: agent ? [agent._id] : [], createdBy: req.user._id, status: 'pending'
+      capacity: Number(body.capacity),
+      capacityUnit: body.capacityUnit.trim(),
+      agents: agent ? [agent._id] : [],
+      createdBy: req.user._id,
+      status: 'active'
     });
-    if (agent) {
-      agent.isFacilityAgent = true;
-      await agent.save();
-    }
+
+    await AdminAuditLog.create({
+      actor: req.user._id,
+      action: 'storage_facility_created',
+      targetType: 'system',
+      targetId: facility._id,
+      reason: 'Administrator registered a facility after site and capacity verification.',
+      metadata: { name: facility.name, marketName: facility.marketName, assignedAgent: agent?.email || null, status: 'active' }
+    });
+
     const populated = await StorageFacility.findById(facility._id).populate('agents', 'name email phone role');
-    res.status(201).json({ facility: populated, message: 'Facility registered as pending. Activate it after verifying the site and its capacity.' });
+    return res.status(201).json({
+      facility: populated,
+      message: 'Facility registered and activated. It is now available to buyers.'
+    });
   } catch (error) {
     if (error.name === 'ValidationError') return res.status(400).json({ message: 'Facility details are invalid.' });
-    res.status(500).json({ message: 'Unable to register facility.' });
+    console.error('Facility registration failed:', error.message);
+    return res.status(500).json({ message: 'Unable to register facility.' });
   }
 }
 
 async function updateFacility(req, res) {
   try {
-    if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(400).json({ message: 'Invalid facility id.' });
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid facility id.' });
+    }
     const body = req.body || {};
-    const allowed = ['pending', 'active', 'suspended'];
-    if (!allowed.includes(body.status)) return res.status(400).json({ message: 'Choose pending, active or suspended.' });
-    const facility = await StorageFacility.findByIdAndUpdate(
-      req.params.id, { $set: { status: body.status } }, { new: true, runValidators: true }
-    ).populate('agents', 'name email phone role');
+    const hasStatusChange = typeof body.status === 'string';
+    const hasAgentChange = typeof body.agentEmail === 'string' || body.removeAgent === true;
+    const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+
+    if ((!hasStatusChange && !hasAgentChange) ||
+        (hasStatusChange && !['pending', 'active', 'suspended'].includes(body.status)) ||
+        reason.length < 8 || reason.length > 1000) {
+      return res.status(400).json({ message: 'Choose a valid facility change and provide an audit reason of at least 8 characters.' });
+    }
+
+    const facility = await StorageFacility.findById(req.params.id);
     if (!facility) return res.status(404).json({ message: 'Facility not found.' });
-    res.json({ facility, message: `Facility status changed to ${body.status}.` });
+
+    let assignedAgent = null;
+    if (typeof body.agentEmail === 'string' && body.agentEmail.trim()) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.agentEmail.trim())) {
+        return res.status(400).json({ message: 'Enter a valid approved facility agent email.' });
+      }
+      assignedAgent = await User.findOne({
+        email: body.agentEmail.trim().toLowerCase(),
+        role: 'agent',
+        isActive: true,
+        isFacilityAgent: true,
+        agentApprovalStatus: 'approved'
+      });
+      if (!assignedAgent) {
+        return res.status(404).json({ message: 'No active, administrator-approved OFM agent was found for that email.' });
+      }
+      facility.agents = [assignedAgent._id];
+    } else if (body.removeAgent === true) {
+      facility.agents = [];
+    }
+    if (hasStatusChange) facility.status = body.status;
+
+    await facility.save();
+    const actions = [];
+    if (hasStatusChange) actions.push('status_' + body.status);
+    if (typeof body.agentEmail === 'string' && body.agentEmail.trim()) actions.push('agent_assigned');
+    if (body.removeAgent === true) actions.push('agent_unassigned');
+
+    await AdminAuditLog.create({
+      actor: req.user._id,
+      action: 'storage_facility_updated',
+      targetType: 'system',
+      targetId: facility._id,
+      reason,
+      metadata: {
+        changes: actions,
+        status: facility.status,
+        assignedAgent: assignedAgent?.email || null
+      }
+    });
+
+    const populated = await StorageFacility.findById(facility._id).populate('agents', 'name email phone role');
+    return res.json({ facility: populated, message: 'Facility record updated successfully.' });
   } catch (error) {
-    res.status(500).json({ message: 'Unable to update facility.' });
+    console.error('Facility update failed:', error.message);
+    return res.status(500).json({ message: 'Unable to update facility.' });
   }
 }
 
