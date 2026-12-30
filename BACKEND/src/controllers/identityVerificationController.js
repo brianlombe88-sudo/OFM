@@ -1,4 +1,3 @@
-const crypto = require('crypto');
 const IdentityDocument = require('../models/IdentityDocument');
 const User = require('../models/User');
 const { encryptDocument, decryptDocument } = require('../services/identityDocumentVault');
@@ -19,7 +18,7 @@ function decodeUpload(file) {
   if (!buffer.length || buffer.length > MAX_FILE_BYTES) throw new Error('Each file must be smaller than 4 MB.');
   const isJpeg = mimeType === 'image/jpeg' && buffer.length > 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
   const isPng = mimeType === 'image/png' && buffer.length > 8 && buffer.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
-  const isPdf = mimeType === 'application/pdf' && buffer.subarray(0, 5).toString('ascii') === '%PDF-';
+  const isPdf = file.kind !== 'selfie' && mimeType === 'application/pdf' && buffer.subarray(0, 5).toString('ascii') === '%PDF-';
   if (!isJpeg && !isPng && !isPdf) throw new Error('The file contents do not match the selected file type.');
   return {
     kind: file.kind,
