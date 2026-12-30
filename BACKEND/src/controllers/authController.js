@@ -55,6 +55,10 @@ const register = async (req, res) => {
       return res.status(400).json({ message: 'Location is invalid' });
     }
 
+    if (['farmer', 'transporter', 'agent'].includes(String(role || '').trim().toLowerCase())) {
+      return res.status(403).json({ message: 'This account type must be created or invited by OFM administration.' });
+    }
+
     const safeRole = normalizeRole(role);
     
     const existing = await User.findOne({ email: normalizedEmail });
@@ -124,6 +128,11 @@ const login = async (req, res) => {
       return res.status(401).json({ message: 'Invalid credentials' });
     }
     
+    if (user.role === 'agent' && (user.agentApprovalStatus !== 'approved' || !user.isFacilityAgent)) {
+      return res.status(403).json({ message: user.agentApprovalStatus === 'pending'
+        ? 'Your agent account is awaiting administrator approval.'
+        : 'Your agent account is not approved for access. Please contact OFM administration.' });
+    }
     if (!user.isActive) return res.status(401).json({ message: 'Account deactivated' });
     await recordSuccessfulLogin(req, user);
     
