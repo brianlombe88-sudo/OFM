@@ -9,8 +9,10 @@ const IdentityDocumentSchema = new mongoose.Schema({
   authTag: { type: Buffer, required: true, select: false },
   encryptedData: { type: Buffer, required: true, select: false },
   sha256: { type: String, required: true, select: false },
-  submittedAt: { type: Date, default: Date.now }
+  submittedAt: { type: Date, default: Date.now },
+  retentionExpiresAt: { type: Date, default: null }
 }, { timestamps: true });
 
 IdentityDocumentSchema.index({ user: 1, kind: 1 }, { unique: true });
+IdentityDocumentSchema.index({ retentionExpiresAt: 1 }, { expireAfterSeconds: 0 });
 module.exports = mongoose.model('IdentityDocument', IdentityDocumentSchema);
