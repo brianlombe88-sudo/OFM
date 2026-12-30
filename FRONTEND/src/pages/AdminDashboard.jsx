@@ -66,9 +66,9 @@ export default function AdminDashboard() {
           <h1>Intelligence<br /><em>at a glance.</em></h1>
           <p>A clearer view of marketplace activity, demand and supply across your network.</p>
           <div className="mt-4 flex flex-wrap gap-2">
-            <button type="button" onClick={() => navigate('/admin-accounts')}>Create or invite accounts</button>
-            <button type="button" onClick={() => navigate('/admin-agent-approvals')}>Review agent applications</button>
-            <button type="button" onClick={() => navigate('/admin-control')}>Control &amp; Security Centre</button>
+            <button className="btn-secondary" type="button" onClick={() => navigate('/admin-accounts')}>Create or invite accounts</button>
+            <button className="btn-secondary" type="button" onClick={() => navigate('/admin-agent-approvals')}>Review agent applications</button>
+            <button className="btn-secondary" type="button" onClick={() => navigate('/admin-control')}>Control &amp; Security Centre</button>
           </div>
         </div>
         <div className="intel-hero-meta">
