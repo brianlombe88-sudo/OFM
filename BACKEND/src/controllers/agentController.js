@@ -29,7 +29,7 @@ async function createAccount(req, res, allowedRoles, createdByRole) {
     }
     const user = await User.create({
       name: clean(name), email: normalizedEmail, phone: clean(phone), password,
-      role: selectedRole, isActive: selectedRole !== 'agent', isFacilityAgent: false
+      role: selectedRole, isActive: selectedRole !== 'agent', isFacilityAgent: false, agentApprovalStatus: selectedRole === 'agent' ? 'pending' : 'not_applicable'
     });
     await AdminAuditLog.create({
       actor: req.user._id,
@@ -112,7 +112,7 @@ async function acceptAgentInvitation(req, res) {
       invitation.status = 'pending'; invitation.usedAt = undefined; await invitation.save();
       return res.status(409).json({ message: 'An OFM account already uses this email address.' });
     }
-    const user = await User.create({ name: clean(name), email, phone: clean(phone), password, role: 'agent', isActive: false, isFacilityAgent: false });
+    const user = await User.create({ name: clean(name), email, phone: clean(phone), password, role: 'agent', isActive: false, isFacilityAgent: false, agentApprovalStatus: 'pending' });
     await AdminAuditLog.create({
       actor: invitation.createdBy, action: 'agent_registration_submitted', targetType: 'user',
       targetId: user._id, reason: 'Agent registered through a private invitation and is awaiting administrator approval.',
@@ -128,7 +128,7 @@ async function acceptAgentInvitation(req, res) {
 
 async function listPendingAgents(req, res) {
   try {
-    const users = await User.find({ role: 'agent', isActive: false, isAdminDeleted: { $ne: true } })
+    const users = await User.find({ role: 'agent', agentApprovalStatus: 'pending', isAdminDeleted: { $ne: true } })
       .select('name email phone createdAt').sort({ createdAt: 1 }).limit(200);
     const invitations = await AgentInvitation.find({ status: 'pending', expiresAt: { $gt: new Date() } })
       .select('email createdByRole createdAt expiresAt').sort({ createdAt: -1 }).limit(200);
@@ -141,15 +141,17 @@ async function reviewAgent(req, res) {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(400).json({ message: 'Invalid agent account.' });
     const action = req.body?.action;
     if (!['approve', 'reject'].includes(action)) return res.status(400).json({ message: 'Choose approve or reject.' });
-    const user = await User.findOne({ _id: req.params.id, role: 'agent', isActive: false });
+    const user = await User.findOne({ _id: req.params.id, role: 'agent', agentApprovalStatus: 'pending', isActive: false });
     if (!user) return res.status(404).json({ message: 'Pending agent account not found.' });
     if (action === 'approve') {
       user.isActive = true;
       user.isFacilityAgent = true;
+      user.agentApprovalStatus = 'approved';
       await user.save();
     } else {
       user.isActive = false;
       user.isFacilityAgent = false;
+      user.agentApprovalStatus = 'rejected';
       user.adminActionReason = 'Agent registration rejected by administrator.';
       await user.save();
     }
