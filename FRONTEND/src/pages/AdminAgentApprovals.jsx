@@ -1,9 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { getPendingAgents, reviewAgentApplication, revokeAgentInvitation } from '../api';
 
 export default function AdminAgentApprovals() {
-  const navigate = useNavigate();
   const token = localStorage.getItem('fm_token');
   const user = (() => { try { return JSON.parse(localStorage.getItem('fm_user') || 'null'); } catch { return null; } })();
   const [agents, setAgents] = useState([]);
@@ -14,7 +13,7 @@ export default function AdminAgentApprovals() {
   const [notice, setNotice] = useState('');
 
   const load = useCallback(async () => {
-    if (!token || user?.role !== 'admin') { navigate('/login'); return; }
+    if (!token || user?.role !== 'admin') return;
     setError('');
     try {
       const result = await getPendingAgents(token);
@@ -25,9 +24,11 @@ export default function AdminAgentApprovals() {
     } finally {
       setLoading(false);
     }
-  }, [navigate, token, user?.role]);
+  }, [token, user?.role]);
 
   useEffect(() => { load(); }, [load]);
+
+  if (!token || user?.role !== 'admin') return <Navigate to="/login" replace />;
 
   async function review(agent, decision) {
     const reason = window.prompt('Enter the reason for this decision (at least 8 characters):');
