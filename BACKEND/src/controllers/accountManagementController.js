@@ -128,18 +128,20 @@ async function acceptAgentInvitation(req, res) {
         typeof password !== 'string' || password.length < 10 || password.length > 128) {
       return res.status(400).json({ message: 'Complete all fields and choose a password of at least 10 characters.' });
     }
-    if (await User.exists({ email })) {
-      return res.status(409).json({ message: 'An OFM account already uses this email address.' });
-    }
-
     const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
     invitation = await AgentInvitation.findOneAndUpdate(
       { tokenHash, email, status: 'pending', expiresAt: { $gt: new Date() } },
       { $set: { status: 'used', usedAt: new Date() } },
-      { new: true }
+      { returnDocument: 'after' }
     );
     if (!invitation) {
       return res.status(410).json({ message: 'This invitation is invalid, expired, already used or assigned to another email.' });
+    }
+    if (await User.exists({ email })) {
+      invitation.status = 'revoked';
+      invitation.revokedAt = new Date();
+      await invitation.save();
+      return res.status(409).json({ message: 'An OFM account already uses this email address.' });
     }
 
     const user = await User.create({
