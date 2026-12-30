@@ -9,7 +9,7 @@ const UserSchema = new mongoose.Schema({
   password: { type: String, required: true },
   role: {
     type: String,
-    enum: ['buyer', 'farmer', 'marketeer', 'transporter', 'admin'],
+    enum: ['buyer', 'farmer', 'marketeer', 'transporter', 'agent', 'admin'],
     default: 'buyer'
   },
   defaultCurrency: { type: String, enum: SUPPORTED_CURRENCIES, default: DEFAULT_CURRENCY },
@@ -30,7 +30,7 @@ const UserSchema = new mongoose.Schema({
   isFarmVerified: { type: Boolean, default: false },
   isTopSeller: { type: Boolean, default: false },
   transporterAvailability: { type: Boolean, default: false },
-  isFacilityAgent: { type: Boolean, default: false },
+  isFacilityAgent: { type: Boolean, default: false, index: true },
   adminDeactivatedAt: Date,
   adminDeactivatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   adminActionReason: { type: String, default: '', maxlength: 1000 },
