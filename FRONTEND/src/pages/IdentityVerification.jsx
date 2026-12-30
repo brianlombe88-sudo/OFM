@@ -36,6 +36,7 @@ export default function IdentityVerification() {
   const role = user?.role
   const required = requirements[role] || []
   const [files, setFiles] = useState({})
+  const [consent, setConsent] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -79,7 +80,8 @@ export default function IdentityVerification() {
               <small className="text-gray-500">JPEG, PNG or PDF · maximum 1 MB{kind === 'selfie' ? ' · image only' : ''}</small>
             </label>
           ))}
-          <button type="submit" className="btn-primary mt-2 w-full" disabled={busy}>{busy ? 'Encrypting and submitting…' : 'Submit for verification'}</button>
+          <label className="flex items-start gap-3 text-sm leading-5 text-gray-700"><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} required /> I consent to OFM securely processing these identity documents for account verification. I understand that authorised administrators can review them and that the files are scheduled for deletion 90 days after a decision.</label>
+          <button type="submit" className="btn-primary mt-2 w-full" disabled={busy || !consent}>{busy ? 'Encrypting and submitting…' : 'Submit for verification'}</button>
         </form>
         <p className="mt-5 text-xs leading-5 text-gray-500">Do not upload documents belonging to another person. Only an authorised OFM administrator can review these files. Approved status is granted only after manual review.</p>
         <p className="mt-5 text-sm"><Link to="/" className="font-bold text-green-800">Return to OFM</Link></p>
