@@ -40,7 +40,7 @@ async function createAccount(req, res, allowedRoles, createdByRole) {
     return res.status(201).json({
       message: selectedRole === 'agent'
         ? 'Facility agent account created. Assign the agent to a facility before they can manage storage operations.'
-        : 'Account created. The account holder should change the temporary password after their first sign-in.',
+        : 'Account created. Share the initial credentials privately with the account holder.',
       user: { _id: user._id, name: user.name, email: user.email, phone: user.phone, role: user.role, isFacilityAgent: user.isFacilityAgent, isActive: user.isActive }
     });
   } catch (error) {
