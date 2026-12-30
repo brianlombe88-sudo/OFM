@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const mongoose = require('mongoose');
 const { MongoMemoryServer } = require('mongodb-memory-server');
 const User = require('../src/models/User');
+const { register, login } = require('../src/controllers/authController');
 const AgentInvitation = require('../src/models/AgentInvitation');
 const AdminAuditLog = require('../src/models/AdminAuditLog');
 const {
@@ -29,6 +30,7 @@ function response() {
 test('administrator account onboarding and agent approval lifecycle', async t => {
   mongo = await MongoMemoryServer.create();
   await mongoose.connect(mongo.getUri());
+  process.env.JWT_SECRET = 'ofm-account-management-test-secret-32-bytes';
   admin = await User.create({
     name: 'OFM Test Admin',
     email: 'admin@example.test',
@@ -36,6 +38,31 @@ test('administrator account onboarding and agent approval lifecycle', async t =>
     password: 'StrongAdminPassword123!',
     role: 'admin',
     isActive: true
+  });
+
+  await t.test('public registration rejects farmer and transporter account types', async () => {
+    for (const role of ['farmer', 'transporter']) {
+      const res = response();
+      await register({ body: {
+        name: 'Public Applicant', email: role + '-public@example.test',
+        phone: '260970000099', password: 'StrongPassword123!', role
+      } }, res);
+      assert.equal(res.statusCode, 403);
+      assert.equal(await User.exists({ email: role + '-public@example.test' }), null);
+    }
+  });
+
+  await t.test('pending agent cannot sign in before administrator approval', async () => {
+    const pending = await User.create({
+      name: 'Pending Agent', email: 'pending-login@example.test',
+      phone: '260970000098', password: 'StrongPassword123!',
+      role: 'agent', isActive: false, isFacilityAgent: false,
+      agentApprovalStatus: 'pending'
+    });
+    const res = response();
+    await login({ body: { email: pending.email, password: 'StrongPassword123!' } }, res);
+    assert.equal(res.statusCode, 403);
+    assert.match(res.body.message, /awaiting administrator approval/i);
   });
 
   await t.test('admin can create farmer and transporter accounts as active', async () => {
