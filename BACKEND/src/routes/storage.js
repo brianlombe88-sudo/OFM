@@ -3,7 +3,7 @@ const router = express.Router();
 const { auth, admin, authorize, facilityAgent } = require('../middleware/auth');
 const {
   listFacilities, listManagedFacilities, listMyFacilities, createFacility,
-  updateFacility, listRequests, createRequest, updateRequest
+  updateFacility, assignFacilityAgent, listRequests, createRequest, updateRequest
 } = require('../controllers/storageController');
 const {
   createAgentAccount, getAgentDashboard, recordStorageFee, confirmStoragePayment
@@ -13,6 +13,7 @@ router.get('/facilities', listFacilities);
 router.get('/facilities/manage', auth, admin, listManagedFacilities);
 router.post('/facilities', auth, admin, createFacility);
 router.patch('/facilities/:id', auth, admin, updateFacility);
+router.patch('/facilities/:id/agent', auth, admin, assignFacilityAgent);
 router.get('/facilities/mine', auth, facilityAgent, listMyFacilities);
 router.get('/requests', auth, listRequests);
 router.post('/requests', auth, authorize(['buyer']), createRequest);
