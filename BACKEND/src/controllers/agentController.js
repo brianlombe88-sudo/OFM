@@ -126,6 +126,22 @@ async function acceptAgentInvitation(req, res) {
   }
 }
 
+
+async function revokeAgentInvitation(req, res) {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(400).json({ message: 'Invalid invitation.' });
+    const filter = { _id: req.params.id, status: 'pending' };
+    if (req.user?.role !== 'admin') filter.createdBy = req.user._id;
+    const invitation = await AgentInvitation.findOneAndUpdate(filter, { $set: { status: 'revoked', revokedAt: new Date() } }, { new: true });
+    if (!invitation) return res.status(404).json({ message: 'Open invitation not found or you do not have permission to revoke it.' });
+    await AdminAuditLog.create({ actor: req.user._id, action: 'agent_invitation_revoked', targetType: 'system', targetId: invitation._id, reason: 'Agent invitation revoked by its issuer or an administrator.', metadata: { email: invitation.email } });
+    res.json({ message: 'Agent invitation revoked.' });
+  } catch (error) {
+    console.error('Agent invitation revocation failed:', error.message);
+    res.status(500).json({ message: 'Unable to revoke this invitation.' });
+  }
+}
+
 async function listPendingAgents(req, res) {
   try {
     const users = await User.find({ role: 'agent', agentApprovalStatus: 'pending', isAdminDeleted: { $ne: true } })
@@ -286,4 +302,4 @@ async function confirmStoragePayment(req, res) {
   }
 }
 
-module.exports = { createAdminAccount, createAgentAccount, createAgentInvitation, acceptAgentInvitation, listPendingAgents, reviewAgent, getAgentDashboard, recordStorageFee, confirmStoragePayment };
+module.exports = { createAdminAccount, createAgentAccount, createAgentInvitation, acceptAgentInvitation, revokeAgentInvitation, listPendingAgents, reviewAgent, getAgentDashboard, recordStorageFee, confirmStoragePayment };
