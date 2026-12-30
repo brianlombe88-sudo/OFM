@@ -123,7 +123,7 @@ async function updateFacility(req, res) {
     }
     const body = req.body || {};
     const hasStatusChange = typeof body.status === 'string';
-    const hasAgentChange = typeof body.agentEmail === 'string' || body.removeAgent === true;
+    const hasAgentChange = (typeof body.agentEmail === 'string' && body.agentEmail.trim().length > 0) || body.removeAgent === true;
     const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
 
     if ((!hasStatusChange && !hasAgentChange) ||
