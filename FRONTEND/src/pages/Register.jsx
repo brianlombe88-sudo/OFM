@@ -6,9 +6,8 @@ import { DEFAULT_SELLER_CURRENCY } from '../utils/currency'
 
 const roleOptions = [
   { value: 'buyer', label: 'Buyer' },
-  { value: 'farmer', label: 'Farmer' },
   { value: 'marketeer', label: 'Marketeer' },
-  { value: 'transporter', label: 'Transporter' }
+  { value: 'agent', label: 'Agent (requires admin approval)' }
 ]
 
 const dashboardForRole = {
@@ -21,14 +20,14 @@ const dashboardForRole = {
 export default function Register() {
   const [searchParams] = useSearchParams()
   const requestedRole = searchParams.get('role')
-  const initialRole = ['farmer', 'marketeer'].includes(requestedRole) ? requestedRole : 'buyer'
+  const initialRole = ['marketeer', 'agent'].includes(requestedRole) ? requestedRole : 'buyer'
   const [form, setForm] = useState({
     name: '', email: '', phone: '', password: '', role: initialRole, defaultCurrency: DEFAULT_SELLER_CURRENCY
   })
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const navigate = useNavigate()
-  const isSeller = ['farmer', 'marketeer'].includes(form.role)
+  const isSeller = form.role === 'marketeer'
 
   function update(event) {
     setForm(current => ({ ...current, [event.target.name]: event.target.value }))
@@ -41,6 +40,7 @@ export default function Register() {
     try {
       const { role, ...details } = form
       const result = await register({ ...details, role })
+      if (result.pendingApproval) { navigate('/login', { state: { notice: result.message } }); return; }
       if (!result.token) throw new Error(result.message || 'Registration failed.')
       localStorage.setItem('fm_token', result.token)
       localStorage.setItem('fm_user', JSON.stringify(result.user))
@@ -59,7 +59,7 @@ export default function Register() {
         <div>
           <div className="hero-eyebrow">Good trade grows together</div>
           <h1>Make room for a better harvest.</h1>
-          <p>Join buyers, farmers, marketeers and transporters building more direct connections around fresh produce.</p>
+          <p>Join buyers, marketeers and approved agents building more direct connections around fresh produce.</p>
         </div>
         <span className="text-sm text-green-100">Browse public listings before you join.</span>
       </aside>
@@ -67,7 +67,7 @@ export default function Register() {
         <form className="auth-form" onSubmit={submit}>
           <p className="section-kicker">Create your account</p>
           <h2>Join the market</h2>
-          <p className="mb-6 text-sm leading-6 text-gray-600">Tell us a little about yourself to get started.</p>
+          <p className="mb-6 text-sm leading-6 text-gray-600">Tell us a little about yourself to get started. Agent applications require administrator approval before access is activated.</p>
           {error && <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
           <label>Name<input className="form-control" name="name" value={form.name} onChange={update} required autoComplete="name" /></label>
           <label>Email<input className="form-control" name="email" type="email" value={form.email} onChange={update} required autoComplete="email" /></label>
