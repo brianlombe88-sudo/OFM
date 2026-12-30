@@ -634,3 +634,11 @@ export async function reviewAgentApproval(id, action, token) {
   })
   return { ...(await parseApiResponse(response)), statusCode: response.status }
 }
+
+
+export async function revokeAgentInvitation(id, token) {
+  const response = await fetch(`${API_URL}/api/storage/agent/invitations/${id}/revoke`, {
+    method: 'PATCH', headers: { Authorization: `Bearer ${token}` }
+  })
+  return { ...(await parseApiResponse(response)), statusCode: response.status }
+}
