@@ -231,7 +231,29 @@ async function updateRequest(req, res) {
   }
 }
 
+
+async function assignFacilityAgent(req, res) {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(400).json({ message: 'Invalid facility id.' });
+    const email = typeof req.body?.agentEmail === 'string' ? req.body.agentEmail.trim().toLowerCase() : '';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ message: 'Enter the email address of an authorised facility agent.' });
+    const [facility, agent] = await Promise.all([
+      StorageFacility.findById(req.params.id),
+      User.findOne({ email, role: 'agent', isFacilityAgent: true, isActive: true })
+    ]);
+    if (!facility) return res.status(404).json({ message: 'Facility not found.' });
+    if (!agent) return res.status(404).json({ message: 'No active authorised facility agent was found for that email.' });
+    if (!facility.agents.some(id => id.equals(agent._id))) facility.agents.push(agent._id);
+    await facility.save();
+    const populated = await StorageFacility.findById(facility._id).populate('agents', 'name email phone role');
+    res.json({ facility: populated, message: 'Facility agent assigned successfully.' });
+  } catch (error) {
+    console.error('Facility agent assignment failed:', error.message);
+    res.status(500).json({ message: 'Unable to assign the facility agent.' });
+  }
+}
+
 module.exports = {
   listFacilities, listManagedFacilities, listMyFacilities, createFacility,
-  updateFacility, listRequests, createRequest, updateRequest
+  updateFacility, assignFacilityAgent, listRequests, createRequest, updateRequest
 };
