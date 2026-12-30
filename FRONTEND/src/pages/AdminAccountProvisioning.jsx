@@ -4,7 +4,7 @@ import { createAdminAccount, createAgentInvitation } from '../api'
 
 export default function AdminAccountProvisioning() {
   const token = localStorage.getItem('fm_token')
-  const [form, setForm] = useState({ name: '', email: '', phone: '', role: 'agent', password: '' })
+  const [form, setForm] = useState({ name: '', email: '', phone: '', role: 'agent', password: '', approveImmediately: false })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -16,7 +16,7 @@ export default function AdminAccountProvisioning() {
       const response = await createAdminAccount(form, token)
       if (!response.user) throw new Error(response.message || 'Account could not be created.')
       setNotice(response.message || 'Account created.')
-      setForm({ name: '', email: '', phone: '', role: 'agent', password: '' })
+      setForm({ name: '', email: '', phone: '', role: 'agent', password: '', approveImmediately: false })
     } catch (err) { setError(err.message || 'Account could not be created.') }
     finally { setBusy(false) }
   }
@@ -38,6 +38,7 @@ export default function AdminAccountProvisioning() {
         <Field label="Phone number" type="tel" value={form.phone} onChange={v => setForm({ ...form, phone: v })} />
         <label className="grid gap-1 text-sm font-semibold">Account type<select className="form-control" value={form.role} onChange={e => setForm({ ...form, role: e.target.value })}><option value="agent">Facility agent</option><option value="farmer">Farmer</option><option value="transporter">Transporter</option></select></label>
         <div className="sm:col-span-2"><Field label="Initial password (set with the account holder)" type="password" value={form.password} onChange={v => setForm({ ...form, password: v })} /></div>
+        {form.role === 'agent' && <label className="sm:col-span-2 flex items-start gap-2 text-sm"><input type="checkbox" checked={form.approveImmediately} onChange={e => setForm({ ...form, approveImmediately: e.target.checked })} className="mt-1"/><span><strong>Approve and activate immediately</strong><small className="block text-gray-600">Only administrators can select this. Leave unchecked to create a pending agent for later review.</small></span></label>}
         <div className="sm:col-span-2"><button className="btn-primary" disabled={busy}>{busy ? 'Creating account…' : 'Create account'}</button></div>
       </form>
       <p className="mt-4 text-xs leading-6 text-gray-500">For security, set the initial password with the account holder present and share it privately. Creating an account does not certify identity, land ownership, farm status or transporter credentials. Verification and approval remain separate administrator responsibilities.</p>
