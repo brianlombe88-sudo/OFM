@@ -6,7 +6,7 @@ const {
   updateFacility, assignFacilityAgent, listRequests, createRequest, updateRequest
 } = require('../controllers/storageController');
 const {
-  createAgentAccount, createAgentInvitation, acceptAgentInvitation, getAgentDashboard, recordStorageFee, confirmStoragePayment
+  createAgentAccount, createAgentInvitation, acceptAgentInvitation, revokeAgentInvitation, getAgentDashboard, recordStorageFee, confirmStoragePayment
 } = require('../controllers/agentController');
 
 router.get('/facilities', listFacilities);
@@ -24,6 +24,7 @@ router.post('/agent-invitations/accept', acceptAgentInvitation);
 
 // Dedicated facility-agent workspace and controlled operations.
 router.post('/agent/invitations', auth, authorize(['admin', 'agent']), createAgentInvitation);
+router.patch('/agent/invitations/:id/revoke', auth, authorize(['admin', 'agent']), revokeAgentInvitation);
 router.get('/agent/dashboard', auth, facilityAgent, getAgentDashboard);
 router.post('/agent/accounts', auth, facilityAgent, createAgentAccount);
 router.post('/agent/requests/:id/fee', auth, facilityAgent, recordStorageFee);
