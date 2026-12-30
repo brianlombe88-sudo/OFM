@@ -20,6 +20,13 @@ const UserSchema = new mongoose.Schema({
     address: String
   },
   isActive: { type: Boolean, default: true },
+  emailVerified: { type: Boolean, default: false, index: true },
+  emailVerifiedAt: { type: Date, default: null },
+  verificationStatus: { type: String, enum: ['not_submitted', 'pending', 'approved', 'rejected', 'resubmission_required'], default: 'not_submitted', index: true },
+  verificationSubmittedAt: { type: Date, default: null },
+  verificationReviewedAt: { type: Date, default: null },
+  verificationReviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+  verificationReviewNote: { type: String, default: '', maxlength: 1000 },
   rating: { type: Number, default: 5, min: 0, max: 5 },
   completedTransactions: { type: Number, default: 0 },
   profilePhoto: String,
