@@ -22,7 +22,7 @@ function decodeUpload(file) {
   if (!isJpeg && !isPng && !isPdf) throw new Error('The file contents do not match the selected file type.');
   return {
     kind: file.kind,
-    originalName: file.name.replace(/[\\/\\0-\\x1f]/g, '').slice(0, 160) || 'identity-upload',
+    originalName: file.kind + (mimeType === 'application/pdf' ? '.pdf' : mimeType === 'image/png' ? '.png' : '.jpg'),
     mimeType,
     buffer
   };
@@ -111,6 +111,7 @@ async function getIdentityDocument(req, res) {
 async function reviewIdentitySubmission(req, res) {
   try {
     const { userId, decision, note } = req.body || {};
+    if (typeof userId !== 'string' || !/^[a-f0-9]{24}$/i.test(userId)) return res.status(400).json({ message: 'Invalid account reference.' });
     const cleanNote = typeof note === 'string' ? note.trim().slice(0, 1000) : '';
     if (!['approved', 'rejected', 'resubmission_required'].includes(decision) || cleanNote.length < 8) {
       return res.status(400).json({ message: 'Choose an outcome and provide a review note of at least 8 characters.' });
