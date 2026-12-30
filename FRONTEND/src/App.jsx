@@ -21,6 +21,7 @@ import Login from './pages/Login'
 import OwnerSetup from './pages/OwnerSetup'
 import Register from './pages/Register'
 import VerifyEmail from './pages/VerifyEmail'
+import IdentityVerification from './pages/IdentityVerification'
 import Nav from './components/Nav'
 import RoleGate from './components/RoleGate'
 
@@ -51,6 +52,7 @@ export default function App() {
           <Route path="/owner-setup" element={<OwnerSetup />} />
           <Route path="/register" element={<Register />} />
           <Route path="/verify-email" element={<VerifyEmail />} />
+          <Route path="/identity-verification" element={<RoleGate allowedRoles={["farmer", "marketeer", "transporter"]}><IdentityVerification /></RoleGate>} />
         </Routes>
       </main>
     </div>
