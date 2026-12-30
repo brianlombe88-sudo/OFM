@@ -84,6 +84,7 @@ async function listIdentitySubmissions(req, res) {
 async function getIdentityDocument(req, res) {
   try {
     const { userId, kind } = req.params;
+    if (!/^[a-f0-9]{24}$/i.test(userId)) return res.status(400).json({ message: 'Invalid account reference.' });
     if (!['identity_document', 'selfie', 'vehicle_document', 'driver_document'].includes(kind)) return res.status(400).json({ message: 'Invalid document type.' });
     const record = await IdentityDocument.findOne({ user: userId, kind }).select('+iv +authTag +encryptedData +sha256');
     if (!record) return res.status(404).json({ message: 'Document not found.' });
