@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import {
   getSecurityUsers, updateSecurityUser, moderateSecurityListing,
   getSecurityAlerts, updateSecurityAlert, getAdminAuditLogs,
-  getAdminPromotions, featureAdminListing, getSecurityListings
+  getAdminPromotions, featureAdminListing, getSecurityListings,
+  createManagedAccount, getPendingAgents, reviewAgentApplication
 } from '../api';
 import './AdminControlCentre.css';
 
@@ -19,6 +20,8 @@ export default function AdminControlCentre() {
   const navigate = useNavigate();
   const [tab, setTab] = useState('users');
   const [users, setUsers] = useState([]);
+  const [pendingAgents, setPendingAgents] = useState([]);
+  const [accountForm, setAccountForm] = useState({ name: '', email: '', phone: '', password: '', role: 'farmer' });
   const [alerts, setAlerts] = useState([]);
   const [logs, setLogs] = useState([]);
   const [promotions, setPromotions] = useState([]);
@@ -36,7 +39,11 @@ export default function AdminControlCentre() {
     if (!authToken || currentUser()?.role !== 'admin') { navigate('/login'); return; }
     setBusy(true); setError(''); setNotice('');
     try {
-      if (tab === 'users') {
+      if (tab === 'accounts') {
+        const [pending, data] = await Promise.all([getPendingAgents(authToken), getSecurityUsers(authToken, { role: 'agent', status: 'all', limit: 50 })]);
+        if (pending.message && !pending.agents) throw new Error(pending.message);
+        setPendingAgents(pending.agents || []); setUsers(data.users || []);
+      } else if (tab === 'users') {
         const data = await getSecurityUsers(authToken, { q: query, status, limit: 50 });
         setUsers(data.users || []);
       } else if (tab === 'alerts') {
@@ -98,7 +105,7 @@ export default function AdminControlCentre() {
   };
 
   const tabs = [
-    ['users', 'Accounts'], ['content', 'Content'], ['promotions', 'Promotions'],
+    ['accounts', 'Account setup'], ['users', 'Accounts'], ['content', 'Content'], ['promotions', 'Promotions'],
     ['alerts', 'Security alerts'], ['audit', 'Audit history']
   ];
 
@@ -120,6 +127,38 @@ export default function AdminControlCentre() {
       {error && <div className="acc-message error" role="alert">{error}</div>}
       {notice && <div className="acc-message success" role="status">{notice}</div>}
       {busy && <div className="acc-loading">Updating secure records…</div>}
+
+
+      {tab === 'accounts' && <section className="acc-panel">
+        <div className="acc-panel-head"><div><span className="acc-eyebrow">ACCOUNT ONBOARDING</span><h2>Create an account</h2><p>Set up an agent, farmer or transporter account.</p></div></div>
+        <form className="acc-create-form" onSubmit={event => {
+          event.preventDefault();
+          run(async () => {
+            const result = await createManagedAccount(token(), accountForm);
+            if (result.message && !result.user) throw new Error(result.message);
+            setAccountForm({ name: '', email: '', phone: '', password: '', role: 'farmer' });
+          });
+        }}>
+          <label>Full name<input required maxLength="100" value={accountForm.name} onChange={e => setAccountForm(v => ({ ...v, name: e.target.value }))} /></label>
+          <label>Email address<input required type="email" value={accountForm.email} onChange={e => setAccountForm(v => ({ ...v, email: e.target.value }))} /></label>
+          <label>Phone number<input required type="tel" value={accountForm.phone} onChange={e => setAccountForm(v => ({ ...v, phone: e.target.value }))} /></label>
+          <label>Account type<select value={accountForm.role} onChange={e => setAccountForm(v => ({ ...v, role: e.target.value }))}><option value="farmer">Farmer</option><option value="transporter">Transporter</option><option value="agent">Agent</option></select></label>
+          <label className="acc-password-field">Temporary password<input required type="password" minLength="8" maxLength="128" autoComplete="new-password" value={accountForm.password} onChange={e => setAccountForm(v => ({ ...v, password: e.target.value }))} /><small>At least 8 characters. Share it privately with the account holder.</small></label>
+          <button type="submit" disabled={busy}>Create {accountForm.role} account</button>
+        </form>
+        <p className="acc-note">Accounts created here are activated immediately. Public agent applications still require your approval.</p>
+        <div className="acc-panel-head acc-pending-head"><div><span className="acc-eyebrow">REQUIRES YOUR DECISION</span><h2>Pending agent applications ({pendingAgents.length})</h2><p>Only an administrator can approve or reject these applications.</p></div></div>
+        <div className="acc-list">
+          {pendingAgents.map(agent => <article className="acc-listing" key={agent._id}>
+            <div><strong>{agent.name}</strong><small>{agent.email} · {agent.phone}</small><small>Applied {dateTime(agent.createdAt)}</small></div>
+            <div className="acc-actions">
+              <button disabled={busy} onClick={() => { const reason = window.prompt('Reason for approving this agent (at least 8 characters):'); if (reason?.trim().length >= 8) run(async () => { const result = await reviewAgentApplication(token(), { userId: agent._id, decision: 'approve', reason }); if (result.message && !result.agent) throw new Error(result.message); }); }}>Approve &amp; activate</button>
+              <button className="acc-danger" disabled={busy} onClick={() => { const reason = window.prompt('Reason for rejecting this application (at least 8 characters):'); if (reason?.trim().length >= 8) run(async () => { const result = await reviewAgentApplication(token(), { userId: agent._id, decision: 'reject', reason }); if (result.message && !result.agent) throw new Error(result.message); }); }}>Reject</button>
+            </div>
+          </article>)}
+          {!pendingAgents.length && <div className="acc-empty">There are no agent applications awaiting review.</div>}
+        </div>
+      </section>}
 
       {tab === 'users' && <section className="acc-panel">
         <div className="acc-panel-head"><div><span className="acc-eyebrow">ACCOUNT GOVERNANCE</span><h2>User accounts</h2><p>Search members, review account status and enforce marketplace rules.</p></div></div>
