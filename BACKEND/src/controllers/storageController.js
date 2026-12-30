@@ -53,6 +53,9 @@ async function listMyFacilities(req, res) {
 async function createFacility(req, res) {
   try {
     const body = req.body || {};
+    const isAdmin = req.user?.role === 'admin';
+    const isAgent = req.user?.role === 'agent' && req.user?.isFacilityAgent && req.user?.isActive;
+    if (!isAdmin && !isAgent) return res.status(403).json({ message: 'Only an administrator or approved facility agent can register a facility.' });
     const required = ['name', 'marketName', 'province', 'district', 'town', 'address', 'capacityUnit'];
     if (required.some(key => typeof body[key] !== 'string' || !body[key].trim()) ||
         !Number.isFinite(Number(body.capacity)) || Number(body.capacity) <= 0) {
@@ -77,14 +80,14 @@ async function createFacility(req, res) {
       },
       contactPhone: String(body.contactPhone || '').trim(),
       capacity: Number(body.capacity), capacityUnit: body.capacityUnit.trim(),
-      agents: agent ? [agent._id] : [], createdBy: req.user._id, status: 'pending'
+      agents: isAgent ? [req.user._id] : (agent ? [agent._id] : []), createdBy: req.user._id, status: isAdmin ? 'active' : 'pending'
     });
     if (agent) {
       agent.isFacilityAgent = true;
       await agent.save();
     }
     const populated = await StorageFacility.findById(facility._id).populate('agents', 'name email phone role');
-    res.status(201).json({ facility: populated, message: 'Facility registered as pending. Activate it after verifying the site and its capacity.' });
+    res.status(201).json({ facility: populated, message: isAdmin ? 'Facility registered and activated by the administrator.' : 'Facility submitted for administrator approval. It will not accept storage requests until approved.' });
   } catch (error) {
     if (error.name === 'ValidationError') return res.status(400).json({ message: 'Facility details are invalid.' });
     res.status(500).json({ message: 'Unable to register facility.' });
