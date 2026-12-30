@@ -9,7 +9,7 @@ const UserSchema = new mongoose.Schema({
   password: { type: String, required: true },
   role: {
     type: String,
-    enum: ['buyer', 'farmer', 'marketeer', 'transporter', 'admin'],
+    enum: ['buyer', 'farmer', 'marketeer', 'transporter', 'agent', 'admin'],
     default: 'buyer'
   },
   defaultCurrency: { type: String, enum: SUPPORTED_CURRENCIES, default: DEFAULT_CURRENCY },
@@ -20,6 +20,14 @@ const UserSchema = new mongoose.Schema({
     address: String
   },
   isActive: { type: Boolean, default: true },
+  approvalStatus: { type: String, enum: ['not_required', 'pending', 'approved', 'rejected'], default: 'not_required', index: true },
+  approvedAt: Date,
+  approvedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  rejectedAt: Date,
+  rejectedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  registrationSource: { type: String, enum: ['public', 'admin', 'agent'], default: 'public' },
+  createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  invitedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   rating: { type: Number, default: 5, min: 0, max: 5 },
   completedTransactions: { type: Number, default: 0 },
   profilePhoto: String,
