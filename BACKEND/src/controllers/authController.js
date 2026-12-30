@@ -5,6 +5,7 @@ const User = require('../models/User');
 const { SUPPORTED_CURRENCIES, DEFAULT_CURRENCY } = require('../constants/currencies');
 const { getJwtSecret } = require('../services/jwtSecret');
 const { recordFailedLogin, recordSuccessfulLogin } = require('../services/securityMonitor');
+const { issueEmailCode } = require('../services/emailVerification');
 
 const validRoles = ['buyer', 'farmer', 'marketeer', 'transporter'];
 const profileFields = new Set(['name', 'phone', 'location', 'bio', 'profilePhoto', 'defaultCurrency']);
@@ -67,25 +68,17 @@ const register = async (req, res) => {
       password,
       role: safeRole,
       defaultCurrency: normalizedCurrency,
-      location
+      location,
+      emailVerified: false,
+      isActive: false
     });
-    
-    const token = jwt.sign(
-      { id: user._id }, 
-      jwtSecret,
-      { expiresIn: '30d' }
-    );
-    
-    res.status(201).json({
-      token,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        isFacilityAgent: Boolean(user.isFacilityAgent),
-        defaultCurrency: user.defaultCurrency
-      }
+
+    // New accounts remain inactive and receive no session token until the email is verified.
+    await issueEmailCode(user);
+    return res.status(201).json({
+      requiresEmailVerification: true,
+      email: user.email,
+      message: 'Check your email for a six-digit verification code.'
     });
   } catch (error) {
     if (error.code === 'JWT_SECRET_MISSING') {
@@ -124,6 +117,7 @@ const login = async (req, res) => {
       return res.status(401).json({ message: 'Invalid credentials' });
     }
     
+    if (!user.emailVerified) return res.status(403).json({ code: 'EMAIL_VERIFICATION_REQUIRED', message: 'Verify your email address before signing in.' });
     if (!user.isActive) return res.status(401).json({ message: 'Account deactivated' });
     await recordSuccessfulLogin(req, user);
     
@@ -262,7 +256,9 @@ const ownerSetup = async (req, res) => {
       phone: ownerPhone,
       password,
       role: 'admin',
-      isActive: true
+      isActive: true,
+      emailVerified: true,
+      emailVerifiedAt: new Date()
     });
     ownerCreated = true;
 
