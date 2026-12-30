@@ -5,6 +5,7 @@ const {
   listUsers, listListings, updateUserStatus, moderateProduct, createFeaturedPromotion,
   listPromotions, listSecurityAlerts, updateSecurityAlert, listAuditLogs
 } = require('../controllers/adminSecurityController');
+const { listIdentitySubmissions, getIdentityDocument, reviewIdentitySubmission } = require('../controllers/identityVerificationController');
 
 router.use(auth, admin);
 router.get('/users', listUsers);
@@ -16,5 +17,8 @@ router.get('/promotions', listPromotions);
 router.get('/security-alerts', listSecurityAlerts);
 router.patch('/security-alerts', updateSecurityAlert);
 router.get('/audit-logs', listAuditLogs);
+router.get('/verifications', listIdentitySubmissions);
+router.get('/verifications/:userId/:kind', getIdentityDocument);
+router.patch('/verifications', reviewIdentitySubmission);
 
 module.exports = router;
