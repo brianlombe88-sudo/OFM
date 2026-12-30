@@ -65,8 +65,8 @@ async function createFacility(req, res) {
       }
       agent = await User.findOne({ email: body.agentEmail.trim().toLowerCase(), isActive: true });
       if (!agent) return res.status(404).json({ message: 'No active OFM account was found for that agent email.' });
-      if (agent.role === 'admin' || agent.role === 'transporter') {
-        return res.status(400).json({ message: 'Choose a buyer, farmer or marketeer account to assign as a facility agent.' });
+      if (agent.role !== 'agent' || !agent.isFacilityAgent) {
+        return res.status(400).json({ message: 'Only an OFM-authorised facility agent account can be assigned to a facility.' });
       }
     }
     const facility = await StorageFacility.create({
@@ -197,7 +197,9 @@ async function updateRequest(req, res) {
       request.status = 'received';
     } else if (action === 'store' && (isAgent || isAdmin) && request.status === 'received') {
       request.status = 'stored';
-    } else if (action === 'collect' && (isAgent || isAdmin) && request.status === 'stored') {
+    } else if (action === 'dispatch' && (isAgent || isAdmin) && request.status === 'stored') {
+      request.status = 'dispatched';
+    } else if (action === 'collect' && (isAgent || isAdmin) && ['stored', 'dispatched'].includes(request.status)) {
       request.status = 'collected';
       if (request.capacityReserved) {
         await StorageFacility.updateOne({ _id: facility._id }, { $inc: { reservedCapacity: -request.quantity } });
@@ -213,6 +215,7 @@ async function updateRequest(req, res) {
       approved: 'The facility approved your storage request. Keep the collection reference safe.',
       received: 'The facility has recorded receipt of your produce.',
       stored: 'Your produce is now recorded as stored at the facility.',
+      dispatched: 'The facility has recorded that your goods have been dispatched or released.',
       collected: 'The facility has recorded your produce as collected.',
       rejected: 'The facility could not accept this storage request.',
       cancelled: 'Your storage request was cancelled.'
