@@ -72,6 +72,11 @@ const registrationRateLimit = createRateLimiter({
   max: 10,
   message: 'Too many account creation attempts. Please try again later.'
 });
+const emailVerificationRateLimit = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: 'Too many email verification requests. Please wait before trying again.'
+});
 const ownerSetupRateLimit = createRateLimiter({
   windowMs: 60 * 60 * 1000,
   max: 3,
@@ -93,6 +98,8 @@ app.use('/api', apiRateLimit);
 app.use('/api/auth/login', loginRateLimit);
 app.use('/api/auth/register', registrationRateLimit);
 app.use('/api/auth/owner-setup', ownerSetupRateLimit);
+app.use('/api/auth/email/verify', emailVerificationRateLimit);
+app.use('/api/auth/email/resend', emailVerificationRateLimit);
 // Product photos are compressed in the browser and stored with the product.
 app.use(express.json({ limit: '8mb' }));
 
@@ -127,6 +134,7 @@ app.get('/health', (req, res) => {
 });
 
 app.use('/api/auth', require('./routes/auth'));
+app.use('/api/auth/email', require('./routes/emailVerification'));
 app.use('/api/products', require('./routes/products'));
 app.use('/api/market-prices', require('./routes/marketPrices'));
 app.use('/api/offers', require('./routes/offers'));
