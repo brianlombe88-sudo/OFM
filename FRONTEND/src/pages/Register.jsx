@@ -41,6 +41,10 @@ export default function Register() {
     try {
       const { role, ...details } = form
       const result = await register({ ...details, role })
+      if (result.requiresEmailVerification) {
+        navigate('/verify-email?email=' + encodeURIComponent(result.email || form.email.trim()))
+        return
+      }
       if (!result.token) throw new Error(result.message || 'Registration failed.')
       localStorage.setItem('fm_token', result.token)
       localStorage.setItem('fm_user', JSON.stringify(result.user))
