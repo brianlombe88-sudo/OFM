@@ -11,7 +11,8 @@ const publicUser = user => ({
   isFacilityAgent: Boolean(user.isFacilityAgent),
   defaultCurrency: user.defaultCurrency,
   emailVerified: Boolean(user.emailVerified),
-  verificationStatus: user.verificationStatus || 'not_submitted'
+  verificationStatus: user.verificationStatus || 'not_submitted',
+  isIdVerified: Boolean(user.isIdVerified)
 });
 
 async function verifyEmail(req, res) {
