@@ -3,13 +3,13 @@ import { Link, useSearchParams } from 'react-router-dom'
 import {
   getOrders, getStorageFacilities, getManagedStorageFacilities, getMyStorageFacilities,
   getStorageRequests, createStorageRequest, updateStorageRequest,
-  createStorageFacility, updateStorageFacility
+  createStorageFacility, updateStorageFacility, assignStorageAgent
 } from '../api'
 
 const statusText = {
   requested: 'Awaiting facility review', approved: 'Approved · awaiting delivery',
   received: 'Received by facility', stored: 'Stored · ready for collection',
-  collected: 'Collected', rejected: 'Declined', cancelled: 'Cancelled'
+  dispatched: 'Dispatched · awaiting buyer confirmation', collected: 'Collected', rejected: 'Declined', cancelled: 'Cancelled'
 }
 const eligible = ['processing', 'ready']
 
@@ -115,6 +115,20 @@ export default function StorageNetwork() {
     finally { setBusy('') }
   }
 
+
+  async function assignAgent(facilityId) {
+    const email = window.prompt('Enter the email address of the authorised OFM facility agent:')
+    if (!email) return
+    setBusy(facilityId); setError(''); setNotice('')
+    try {
+      const result = await assignStorageAgent(facilityId, email, token)
+      if (!result.facility) throw new Error(result.message || 'Agent could not be assigned.')
+      setNotice(result.message || 'Agent assigned.')
+      await load()
+    } catch (err) { setError(err.message || 'Agent could not be assigned.') }
+    finally { setBusy('') }
+  }
+
   async function changeFacilityStatus(id, status) {
     setBusy(id); setError(''); setNotice('')
     try {
@@ -203,6 +217,7 @@ export default function StorageNetwork() {
               {facility.status === 'suspended' && <button className="btn-secondary" disabled={busy === facility._id} onClick={() => changeFacilityStatus(facility._id,'pending')}>Return to pending</button>}
             </div>}
             {isAdmin && facility.agents?.length > 0 && <p className="mt-3 text-xs text-gray-500">Agent: {facility.agents.map(agent => agent.name).join(', ')}</p>}
+            {isAdmin && <button className="btn-secondary mt-3" disabled={busy === facility._id} onClick={() => assignAgent(facility._id)}>Assign facility agent</button>}
           </article>)}
         </div> : <div className="surface-card p-6 text-sm text-gray-600">{isAdmin ? 'No facilities have been registered yet.' : isAgent ? 'No active facilities are assigned to this account.' : 'No participating facilities are currently activated.'}</div>}
       </section>}
@@ -211,7 +226,7 @@ export default function StorageNetwork() {
         <div className="mb-3"><p className="section-kicker">{isAgent ? 'Facility operations' : 'Order-linked records'}</p><h2 className="text-2xl font-bold">Storage requests</h2></div>
         {requests.length ? <div className="grid gap-3">
           {requests.map(request => {
-            const agentActions = request.status === 'requested' ? [['approve','Approve'],['reject','Decline']] : request.status === 'approved' ? [['receive','Record received']] : request.status === 'received' ? [['store','Mark stored']] : request.status === 'stored' ? [['collect','Confirm collection']] : []
+            const agentActions = request.status === 'requested' ? [['approve','Approve'],['reject','Decline']] : request.status === 'approved' ? [['receive','Record received']] : request.status === 'received' ? [['store','Mark stored']] : request.status === 'stored' ? [['dispatch','Mark dispatched'],['collect','Confirm collection']] : request.status === 'dispatched' ? [['collect','Confirm collection']] : []
             return <article key={request._id} className="surface-card p-5">
               <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="section-kicker">{request.productTitle}</p><h3 className="text-lg font-bold">{request.quantity} {request.unit}</h3><p className="text-sm text-gray-600">{request.facility?.name} · {request.facility?.marketName}</p></div><span className="status-pill">{statusText[request.status] || request.status}</span></div>
               <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
