@@ -138,7 +138,10 @@ const login = async (req, res) => {
         email: user.email,
         role: user.role,
         isFacilityAgent: Boolean(user.isFacilityAgent),
-        defaultCurrency: user.defaultCurrency
+        defaultCurrency: user.defaultCurrency,
+        emailVerified: Boolean(user.emailVerified),
+        isIdVerified: Boolean(user.isIdVerified),
+        verificationStatus: user.verificationStatus || 'not_submitted'
       }
     });
   } catch (error) {
