@@ -1,4 +1,5 @@
 const USE_SAME_ORIGIN_GATEWAY = import.meta.env.PROD && !import.meta.env.VITE_API_URL
+const PREVIEW_AUTH_DISABLED = import.meta.env.VITE_PREVIEW_AUTH_DISABLED === 'true'
 const API_URL = import.meta.env.VITE_API_URL || (
   import.meta.env.PROD
     ? ''
@@ -144,18 +145,22 @@ export async function health() {
 }
 
 export async function register(user) {
+  if (PREVIEW_AUTH_DISABLED) return { message: 'Account creation is disabled in this review preview. Please use the official OFM website for real account activity.' }
   return submitAuthRequest('/api/auth/register', user)
 }
 
 export async function verifyEmail(email, code) {
+  if (PREVIEW_AUTH_DISABLED) return { message: 'Email verification is disabled in this review preview.' }
   return submitAuthRequest('/api/auth/email/verify', { email, code })
 }
 
 export async function resendEmailVerification(email) {
+  if (PREVIEW_AUTH_DISABLED) return { message: 'Email verification is disabled in this review preview.' }
   return submitAuthRequest('/api/auth/email/resend', { email })
 }
 
 export async function login(creds) {
+  if (PREVIEW_AUTH_DISABLED) return { message: 'Sign-in is disabled in this review preview. Please use the official OFM website for real account activity.' }
   return submitAuthRequest('/api/auth/login', creds)
 }
 
@@ -575,6 +580,7 @@ export async function featureAdminListing(token, payload) {
 
 
 export async function submitIdentityVerification(documents, token) {
+  if (PREVIEW_AUTH_DISABLED) throw new Error('Identity document submission is disabled in this review preview.')
   const response = await fetch(`${API_URL}/api/auth/verification/submit`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
