@@ -29,7 +29,7 @@ const createManagedAccount = async (req, res) => {
     const { name, email, phone, password, role } = req.body || {};
     const allowedRoles = ['agent', 'farmer', 'transporter'];
     if (!allowedRoles.includes(role) || typeof name !== 'string' || !name.trim() ||
-        typeof email !== 'string' || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email.trim()) ||
+        typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
         typeof phone !== 'string' || phone.trim().length < 6 ||
         typeof password !== 'string' || password.length < 8 || password.length > 128) {
       return res.status(400).json({ message: 'Provide a valid name, email, phone, account type and password of at least 8 characters.' });
