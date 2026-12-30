@@ -22,8 +22,12 @@ test('email verification service fails closed when email delivery is not configu
   const oldKey = process.env.RESEND_API_KEY;
   const oldFrom = process.env.OFM_EMAIL_FROM;
   const oldSecret = process.env.EMAIL_OTP_SECRET;
+  const oldGoogleUrl = process.env.OFM_GOOGLE_MAIL_WEBHOOK_URL;
+  const oldGoogleSecret = process.env.OFM_GOOGLE_MAIL_WEBHOOK_SECRET;
   delete process.env.RESEND_API_KEY;
   delete process.env.OFM_EMAIL_FROM;
+  delete process.env.OFM_GOOGLE_MAIL_WEBHOOK_URL;
+  delete process.env.OFM_GOOGLE_MAIL_WEBHOOK_SECRET;
   process.env.EMAIL_OTP_SECRET = 'test-only-secret-with-at-least-32-characters';
   const originalCreate = EmailVerification.create;
   const originalFindOne = EmailVerification.findOne;
@@ -43,5 +47,7 @@ test('email verification service fails closed when email delivery is not configu
     if (oldKey === undefined) delete process.env.RESEND_API_KEY; else process.env.RESEND_API_KEY = oldKey;
     if (oldFrom === undefined) delete process.env.OFM_EMAIL_FROM; else process.env.OFM_EMAIL_FROM = oldFrom;
     if (oldSecret === undefined) delete process.env.EMAIL_OTP_SECRET; else process.env.EMAIL_OTP_SECRET = oldSecret;
+    if (oldGoogleUrl === undefined) delete process.env.OFM_GOOGLE_MAIL_WEBHOOK_URL; else process.env.OFM_GOOGLE_MAIL_WEBHOOK_URL = oldGoogleUrl;
+    if (oldGoogleSecret === undefined) delete process.env.OFM_GOOGLE_MAIL_WEBHOOK_SECRET; else process.env.OFM_GOOGLE_MAIL_WEBHOOK_SECRET = oldGoogleSecret;
   }
 });
