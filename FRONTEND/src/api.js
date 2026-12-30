@@ -607,3 +607,30 @@ export async function assignStorageAgent(id, agentEmail, token) {
   })
   return parseApiResponse(response)
 }
+
+
+// Phase 12 · private agent invitations and administrator-only approval
+export async function createAgentInvitation(email, token) {
+  const response = await fetch(`${API_URL}/api/storage/agent/invitations`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ email })
+  })
+  return parseApiResponse(response)
+}
+export async function acceptAgentInvitation(payload) {
+  const response = await fetch(`${API_URL}/api/storage/agent-invitations/accept`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+  })
+  return parseApiResponse(response)
+}
+export async function getPendingAgentApprovals(token) {
+  const response = await fetch(`${API_URL}/api/admin/agent-approvals`, { headers: { Authorization: `Bearer ${token}` } })
+  return parseApiResponse(response)
+}
+export async function reviewAgentApproval(id, action, token) {
+  const response = await fetch(`${API_URL}/api/admin/agent-approvals/${id}`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ action })
+  })
+  return parseApiResponse(response)
+}
