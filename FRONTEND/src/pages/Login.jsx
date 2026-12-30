@@ -26,7 +26,10 @@ export default function Login() {
       if (!result.token) throw new Error(result.message || 'Login failed.')
       localStorage.setItem('fm_token', result.token)
       localStorage.setItem('fm_user', JSON.stringify(result.user))
-      navigate(dashboardForRole[result.user?.role] || '/')
+      const nextPath = ['farmer', 'marketeer', 'transporter'].includes(result.user?.role) && !result.user?.isIdVerified
+        ? '/identity-verification'
+        : dashboardForRole[result.user?.role] || '/'
+      navigate(nextPath)
     } catch (requestError) {
       setError(requestError.message || 'Login failed. Please try again.')
     } finally {
