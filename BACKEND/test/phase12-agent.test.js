@@ -31,3 +31,21 @@ test('agent and administrator provisioning endpoints load', () => {
   assert.equal(typeof storageRoutes, 'function');
   assert.equal(typeof adminRoutes, 'function');
 });
+
+
+test('agent activation and invitations are administrator-controlled', () => {
+  const User = require('../src/models/User');
+  const Invitation = require('../src/models/AgentInvitation');
+  const controller = require('../src/controllers/agentController');
+  const adminRoutes = require('../src/routes/admin');
+  assert.deepEqual(User.schema.path('agentApprovalStatus').enumValues, ['not_applicable', 'pending', 'approved', 'rejected']);
+  assert.ok(Invitation.schema.path('tokenHash'));
+  assert.ok(Invitation.schema.path('expiresAt'));
+  assert.equal(typeof controller.createAgentInvitation, 'function');
+  assert.equal(typeof controller.acceptAgentInvitation, 'function');
+  assert.equal(typeof controller.listPendingAgents, 'function');
+  assert.equal(typeof controller.reviewAgent, 'function');
+  const routes = adminRoutes.stack.map(layer => layer.route).filter(Boolean);
+  assert.ok(routes.some(route => route.path === '/agent-approvals' && route.methods.get));
+  assert.ok(routes.some(route => route.path === '/agent-approvals/:id' && route.methods.patch));
+});
