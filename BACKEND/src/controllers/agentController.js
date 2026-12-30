@@ -83,7 +83,7 @@ async function createAgentInvitation(req, res) {
     });
     const registrationUrl = inviteBaseUrl() + '/agent-invite/' + rawToken;
     await AdminAuditLog.create({
-      actor: req.user._id, action: 'agent_invitation_created', targetType: 'agent_invitation',
+      actor: req.user._id, action: 'agent_invitation_created', targetType: 'system',
       targetId: invitation._id, reason: 'Private agent invitation created.',
       metadata: { email, createdByRole: req.user.role, expiresAt: invitation.expiresAt }
     });
