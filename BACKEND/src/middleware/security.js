@@ -27,7 +27,7 @@ function securityHeaders(req, res, next) {
   const forwardedProtocol = String(req.headers?.['x-forwarded-proto'] || '').split(',')[0].trim();
   if (req.secure || forwardedProtocol === 'https') res.setHeader('Strict-Transport-Security', 'max-age=31536000');
   const path = String(req.originalUrl || req.url || '');
-  if (path.startsWith('/api/auth') || path.startsWith('/api/admin')) {
+  if (path.startsWith('/api/auth') || path.startsWith('/api/admin') || path.startsWith('/internal/')) {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Pragma', 'no-cache');
   }
