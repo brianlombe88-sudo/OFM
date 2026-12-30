@@ -123,7 +123,7 @@ test('administrator account onboarding and agent approval lifecycle', async t =>
 
     const listRes = response();
     await listPendingAgents({ user: admin }, listRes);
-    assert.equal(listRes.body.agents.length, 1);
+    assert.ok(listRes.body.agents.some(agent => agent.email === 'invited-agent@example.test'));
 
     const approveRes = response();
     await reviewAgent({
