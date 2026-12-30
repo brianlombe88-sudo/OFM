@@ -615,22 +615,22 @@ export async function createAgentInvitation(email, token) {
     method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify({ email })
   })
-  return parseApiResponse(response)
+  return { ...(await parseApiResponse(response)), statusCode: response.status }
 }
 export async function acceptAgentInvitation(payload) {
   const response = await fetch(`${API_URL}/api/storage/agent-invitations/accept`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
   })
-  return parseApiResponse(response)
+  return { ...(await parseApiResponse(response)), statusCode: response.status }
 }
 export async function getPendingAgentApprovals(token) {
   const response = await fetch(`${API_URL}/api/admin/agent-approvals`, { headers: { Authorization: `Bearer ${token}` } })
-  return parseApiResponse(response)
+  return { ...(await parseApiResponse(response)), statusCode: response.status }
 }
 export async function reviewAgentApproval(id, action, token) {
   const response = await fetch(`${API_URL}/api/admin/agent-approvals/${id}`, {
     method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify({ action })
   })
-  return parseApiResponse(response)
+  return { ...(await parseApiResponse(response)), statusCode: response.status }
 }
