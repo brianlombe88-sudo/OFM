@@ -84,6 +84,9 @@ const register = async (req, res) => {
     if (error.code === 'JWT_SECRET_MISSING') {
       return res.status(503).json({ message: 'Authentication service is unavailable' });
     }
+    if (error.code === 'EMAIL_DELIVERY_NOT_CONFIGURED' || error.code === 'EMAIL_DELIVERY_FAILED') {
+      return res.status(503).json({ message: error.message });
+    }
     if (error.name === 'ValidationError') {
       return res.status(400).json({ message: 'Registration details are invalid' });
     }
