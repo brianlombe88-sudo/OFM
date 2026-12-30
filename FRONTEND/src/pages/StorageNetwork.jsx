@@ -165,7 +165,7 @@ export default function StorageNetwork() {
         <Field label="Town" value={facilityForm.town} onChange={v => setFacilityForm({...facilityForm,town:v})} required />
         <Field label="Physical address / market section" value={facilityForm.address} onChange={v => setFacilityForm({...facilityForm,address:v})} required />
         <Field label="Contact phone (optional)" value={facilityForm.contactPhone} onChange={v => setFacilityForm({...facilityForm,contactPhone:v})} />
-        <Field label="Facility agent email (existing OFM account)" value={facilityForm.agentEmail} onChange={v => setFacilityForm({...facilityForm,agentEmail:v})} type="email" />
+        <Field label="Authorised facility agent email" value={facilityForm.agentEmail} onChange={v => setFacilityForm({...facilityForm,agentEmail:v})} type="email" />
         <label className="grid gap-1 text-sm font-semibold">Storage capacity
           <input className="form-control" type="number" min="0.01" step="0.01" value={facilityForm.capacity} onChange={e => setFacilityForm({...facilityForm,capacity:e.target.value})} required />
         </label>
@@ -235,6 +235,7 @@ export default function StorageNetwork() {
                 <p>Requested: <strong>{new Date(request.createdAt).toLocaleDateString()}</strong></p>
               </div>
               {request.collectionReference && <div className="mt-3 rounded-lg border border-green-200 bg-green-50 p-3 text-sm"><span className="text-green-900">Collection reference</span><p className="font-mono text-lg font-bold tracking-wider text-green-950">{request.collectionReference}</p><p className="text-xs text-green-900">Keep this reference for collection. Present it to the facility agent.</p></div>}
+              {request.storageFee?.amount > 0 && <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm"><strong>Facility charge: {request.storageFee.currency} {Number(request.storageFee.amount).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</strong><p className="text-xs text-gray-700">{request.storageFee.description} · {request.storageFee.storageDays} day(s) · Payment: {request.storagePaymentStatus || 'unpaid'}</p></div>}
               {request.buyerNote && <p className="mt-3 text-sm text-gray-600">Buyer note: {request.buyerNote}</p>}
               {isBuyer && request.status === 'requested' && <button className="mt-3 text-sm font-semibold text-red-700" disabled={busy === request._id} onClick={() => actOnRequest(request._id,'cancel')}>Cancel request</button>}
               {(isAgent || isAdmin) && agentActions.length > 0 && <div className="mt-4 flex flex-wrap gap-2">{agentActions.map(([action,label]) => <button key={action} className={action === 'approve' ? 'btn-primary' : 'btn-secondary'} disabled={busy === request._id} onClick={() => actOnRequest(request._id,action)}>{busy === request._id ? 'Updating…' : label}</button>)}</div>}
