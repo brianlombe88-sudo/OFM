@@ -88,7 +88,13 @@ app.use(cors({
   maxAge: 600
 }));
 // Only the Vercel edge gateway may reach marketplace API routes. Public / and /health stay available.
+// Production exposes only an authenticated, read-only aggregate metadata endpoint.
+app.use('/internal/testing', require('./routes/testingReadBridge'));
+
+// Only the Vercel edge gateway may reach API routes. The testing bridge proxy
+// sits behind the same gateway guard and is available only through /api.
 app.use('/api', createGatewaySecretGuard());
+app.use('/api/internal/production', require('./routes/productionReadBridge'));
 app.use('/api', apiRateLimit);
 app.use('/api/auth/login', loginRateLimit);
 app.use('/api/auth/register', registrationRateLimit);
