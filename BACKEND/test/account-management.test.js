@@ -1,0 +1,130 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const mongoose = require('mongoose');
+const { MongoMemoryServer } = require('mongodb-memory-server');
+const User = require('../src/models/User');
+const AgentInvitation = require('../src/models/AgentInvitation');
+const AdminAuditLog = require('../src/models/AdminAuditLog');
+const {
+  createManagedAccount,
+  createAgentInvitation,
+  acceptAgentInvitation,
+  listPendingAgents,
+  reviewAgent,
+  revokeAgentInvitation
+} = require('../src/controllers/accountManagementController');
+
+let mongo;
+let admin;
+
+function response() {
+  return {
+    statusCode: 200,
+    body: null,
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; }
+  };
+}
+
+test('administrator account onboarding and agent approval lifecycle', async t => {
+  mongo = await MongoMemoryServer.create();
+  await mongoose.connect(mongo.getUri());
+  admin = await User.create({
+    name: 'OFM Test Admin',
+    email: 'admin@example.test',
+    phone: '260970000000',
+    password: 'StrongAdminPassword123!',
+    role: 'admin',
+    isActive: true
+  });
+
+  await t.test('admin can create farmer and transporter accounts as active', async () => {
+    for (const role of ['farmer', 'transporter']) {
+      const res = response();
+      await createManagedAccount({
+        user: admin,
+        body: { name: role, email: role + '@example.test', phone: '260970000001', password: 'StrongPassword123!', role }
+      }, res);
+      assert.equal(res.statusCode, 201);
+      assert.equal(res.body.user.role, role);
+      assert.equal(res.body.user.isActive, true);
+    }
+  });
+
+  await t.test('admin-created agent is immediately approved and active', async () => {
+    const res = response();
+    await createManagedAccount({
+      user: admin,
+      body: { name: 'Direct Agent', email: 'direct-agent@example.test', phone: '260970000002', password: 'StrongPassword123!', role: 'agent' }
+    }, res);
+    assert.equal(res.statusCode, 201);
+    assert.equal(res.body.user.agentApprovalStatus, 'approved');
+    const saved = await User.findById(res.body.user._id);
+    assert.equal(saved.isActive, true);
+    assert.equal(saved.isFacilityAgent, true);
+  });
+
+  await t.test('private invitation is email-bound, single-use and pending until admin approval', async () => {
+    const inviteRes = response();
+    await createAgentInvitation({ user: admin, body: { email: 'invited-agent@example.test' } }, inviteRes);
+    assert.equal(inviteRes.statusCode, 201);
+    const token = inviteRes.body.invitation.token;
+
+    const wrongEmailRes = response();
+    await acceptAgentInvitation({
+      body: { token, email: 'other@example.test', name: 'Wrong Email', phone: '260970000003', password: 'StrongPassword123!' }
+    }, wrongEmailRes);
+    assert.equal(wrongEmailRes.statusCode, 410);
+
+    const acceptRes = response();
+    await acceptAgentInvitation({
+      body: { token, email: 'invited-agent@example.test', name: 'Invited Agent', phone: '260970000004', password: 'StrongPassword123!' }
+    }, acceptRes);
+    assert.equal(acceptRes.statusCode, 201);
+    const pending = await User.findOne({ email: 'invited-agent@example.test' });
+    assert.ok(pending);
+    assert.equal(pending.role, 'agent');
+    assert.equal(pending.isActive, false);
+    assert.equal(pending.isFacilityAgent, false);
+    assert.equal(pending.agentApprovalStatus, 'pending');
+
+    const replayRes = response();
+    await acceptAgentInvitation({
+      body: { token, email: 'invited-agent@example.test', name: 'Replay', phone: '260970000004', password: 'StrongPassword123!' }
+    }, replayRes);
+    assert.equal(replayRes.statusCode, 410);
+
+    const listRes = response();
+    await listPendingAgents({ user: admin }, listRes);
+    assert.equal(listRes.body.agents.length, 1);
+
+    const approveRes = response();
+    await reviewAgent({
+      user: admin,
+      body: { userId: String(pending._id), decision: 'approve', reason: 'Identity and role details reviewed.' }
+    }, approveRes);
+    assert.equal(approveRes.statusCode, 200);
+    const approved = await User.findById(pending._id);
+    assert.equal(approved.isActive, true);
+    assert.equal(approved.isFacilityAgent, true);
+    assert.equal(approved.agentApprovalStatus, 'approved');
+  });
+
+  await t.test('administrator can revoke an unused invitation', async () => {
+    const inviteRes = response();
+    await createAgentInvitation({ user: admin, body: { email: 'revoke-me@example.test' } }, inviteRes);
+    const id = String((await AgentInvitation.findOne({ email: 'revoke-me@example.test' }))._id);
+    const revokeRes = response();
+    await revokeAgentInvitation({ user: admin, params: { id } }, revokeRes);
+    assert.equal(revokeRes.statusCode, 200);
+    const invitation = await AgentInvitation.findById(id);
+    assert.equal(invitation.status, 'revoked');
+  });
+
+  assert.ok(await AdminAuditLog.countDocuments() >= 5);
+});
+
+test.after(async () => {
+  if (mongoose.connection.readyState) await mongoose.disconnect();
+  if (mongo) await mongo.stop();
+});
