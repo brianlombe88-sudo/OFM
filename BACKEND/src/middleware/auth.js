@@ -47,6 +47,14 @@ const facilityAgent = (req, res, next) => {
   next();
 };
 
+const requireIdentityVerification = (req, res, next) => {
+  if (!req.user || !['farmer', 'marketeer', 'transporter'].includes(req.user.role)) return next();
+  if (!req.user.isIdVerified || req.user.verificationStatus !== 'approved') {
+    return res.status(403).json({ code: 'IDENTITY_VERIFICATION_REQUIRED', message: 'Complete identity verification and wait for administrator approval before using this feature.' });
+  }
+  next();
+};
+
 const admin = (req, res, next) => {
   if (req.user?.role !== 'admin') {
     recordAdminRouteProbe(req);
@@ -55,4 +63,4 @@ const admin = (req, res, next) => {
   next();
 };
 
-module.exports = { auth, authorize, admin, facilityAgent };
+module.exports = { auth, authorize, admin, facilityAgent, requireIdentityVerification };
