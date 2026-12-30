@@ -584,7 +584,7 @@ export async function submitIdentityVerification(documents, token) {
   const response = await fetch(`${API_URL}/api/auth/verification/submit`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ documents })
+    body: JSON.stringify({ documents, consent: true })
   })
   const data = await parseApiResponse(response)
   if (!response.ok) throw new Error(data.message || 'Identity submission failed.')
