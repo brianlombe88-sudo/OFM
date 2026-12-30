@@ -147,6 +147,14 @@ export async function register(user) {
   return submitAuthRequest('/api/auth/register', user)
 }
 
+export async function verifyEmail(email, code) {
+  return submitAuthRequest('/api/auth/email/verify', { email, code })
+}
+
+export async function resendEmailVerification(email) {
+  return submitAuthRequest('/api/auth/email/resend', { email })
+}
+
 export async function login(creds) {
   return submitAuthRequest('/api/auth/login', creds)
 }
