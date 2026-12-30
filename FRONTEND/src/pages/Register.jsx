@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { register, verifyEmail, resendEmailVerification } from '../api'
+import { register } from '../api'
 import CurrencySelect from '../components/CurrencySelect'
 import { DEFAULT_SELLER_CURRENCY } from '../utils/currency'
 
