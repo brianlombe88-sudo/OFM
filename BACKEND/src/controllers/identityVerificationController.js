@@ -30,6 +30,7 @@ function decodeUpload(file) {
 
 async function submitIdentityVerification(req, res) {
   try {
+    if (req.body?.consent !== true) return res.status(400).json({ message: 'Consent to secure identity document processing is required.' });
     if (!['farmer', 'marketeer', 'transporter'].includes(req.user.role)) {
       return res.status(403).json({ message: 'Identity verification documents are only required for seller and transporter accounts.' });
     }
