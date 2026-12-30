@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { login } from '../api'
 
 const dashboardForRole = {
@@ -11,9 +11,10 @@ const dashboardForRole = {
 }
 
 export default function Login() {
+  const location = useLocation()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
+  const [error, setError] = useState(location.state?.notice || '')
   const [working, setWorking] = useState(false)
   const navigate = useNavigate()
 
