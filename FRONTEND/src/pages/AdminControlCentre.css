@@ -10,3 +10,12 @@
 .acc-alert-list{display:grid;gap:11px}.acc-alert{padding:16px;border:1px solid #e8ece5;border-radius:10px}.acc-alert-top{display:flex;justify-content:space-between;align-items:center}.acc-alert time,.acc-alert small{color:#929d91;font-size:.66rem}.acc-alert h3{margin:10px 0 5px;color:#304a38;font-size:.92rem}.acc-alert p{margin:0 0 8px;color:#718075;font-size:.75rem;line-height:1.6}.acc-alert .acc-actions{margin-top:12px}.acc-severity.critical{background:#f9e3e1;color:#a3312b}.acc-severity.high{background:#f9e9df;color:#a45532}.acc-severity.medium{background:#f6f0df;color:#94763a}.acc-severity.low{background:#edf1e9;color:#64795b}
 .acc-message{margin:12px 0;padding:12px 15px;border-radius:8px;font-size:.78rem}.acc-message.error{background:#fff1ed;color:#9b4d36}.acc-message.success{background:#eef6ed;color:#3e6948}.acc-loading{margin:10px 0;color:#758375;font-size:.72rem}
 @media(max-width:650px){.admin-control-page{width:calc(100% - 20px);margin-top:14px}.acc-hero{padding:25px 20px}.acc-hero-mark{right:-30px;top:5px;font-size:10rem}.acc-hero h1{font-size:2.65rem}.acc-tabs{margin:14px 0;gap:0}.acc-tabs button{padding:10px 12px;font-size:.72rem}.acc-panel-head{align-items:flex-start;flex-direction:column}.acc-filters{flex-wrap:wrap}.acc-filters input{flex-basis:100%}.acc-filters select{flex:1}.acc-listing{align-items:flex-start;flex-direction:column}.acc-actions{width:100%}.acc-actions button{flex:1}}
+
+.acc-create-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;padding:18px;border:1px solid #e5e9e1;border-radius:10px;background:#fbfcfa}
+.acc-create-form label{display:grid;gap:6px;color:#526455;font-size:.72rem;font-weight:750}
+.acc-create-form input,.acc-create-form select{width:100%;min-width:0;padding:11px 12px;border:1px solid #dfe6dc;border-radius:8px;background:#fff;color:#314b3a;font:inherit}
+.acc-create-form button{align-self:end;min-height:42px}
+.acc-create-form .acc-password-field{grid-column:1/-1}
+.acc-create-form small{color:#899488;font-size:.65rem;font-weight:400}
+.acc-pending-head{margin-top:30px;padding-top:22px;border-top:1px solid #e8ece5}
+@media(max-width:650px){.acc-create-form{grid-template-columns:1fr}.acc-create-form .acc-password-field{grid-column:auto}.acc-create-form button{width:100%}}
