@@ -48,7 +48,8 @@ const facilityAgent = (req, res, next) => {
 };
 
 const requireIdentityVerification = (req, res, next) => {
-  if (!req.user || !['farmer', 'marketeer', 'transporter'].includes(req.user.role)) return next();
+  if (!req.user) return res.status(401).json({ message: 'Authentication required' });
+  if (!['farmer', 'marketeer', 'transporter'].includes(req.user.role)) return next();
   if (!req.user.isIdVerified || req.user.verificationStatus !== 'approved') {
     return res.status(403).json({ code: 'IDENTITY_VERIFICATION_REQUIRED', message: 'Complete identity verification and wait for administrator approval before using this feature.' });
   }
