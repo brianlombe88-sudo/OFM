@@ -12,6 +12,31 @@ function codeDigest(userId, code) {
 }
 
 async function sendEmailMessage({ to, subject, html, text }) {
+  const googleUrl = process.env.OFM_GOOGLE_MAIL_WEBHOOK_URL;
+  const googleSecret = process.env.OFM_GOOGLE_MAIL_WEBHOOK_SECRET;
+  if (googleUrl || googleSecret) {
+    if (!googleUrl || !googleSecret || googleSecret.length < 32) {
+      const error = new Error('Google email delivery is not configured correctly.');
+      error.code = 'EMAIL_DELIVERY_NOT_CONFIGURED';
+      throw error;
+    }
+    const response = await fetch(googleUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ secret: googleSecret, to, subject, html, text })
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || result.success !== true) {
+      const error = new Error('Google could not send the verification email. Please try again later.');
+      error.code = 'EMAIL_DELIVERY_FAILED';
+      error.status = response.status;
+      throw error;
+    }
+    return;
+  }
+
+  // Optional transactional-email fallback. Google Apps Script + Gmail is the
+  // preferred no-subscription setup for OFM's initial launch.
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.OFM_EMAIL_FROM;
   if (!apiKey || !from) {
