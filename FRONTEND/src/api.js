@@ -573,6 +573,30 @@ export async function featureAdminListing(token, payload) {
   return adminSecurityRequest('/promotions/featured', token, { method: 'POST', body: JSON.stringify(payload) });
 }
 
+
+export async function submitIdentityVerification(documents, token) {
+  const response = await fetch(`${API_URL}/api/auth/verification/submit`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ documents })
+  })
+  const data = await parseApiResponse(response)
+  if (!response.ok) throw new Error(data.message || 'Identity submission failed.')
+  return data
+}
+
+export async function getIdentitySubmissions(token) {
+  return adminSecurityRequest('/verifications', token)
+}
+
+export async function getIdentityDocumentUrl(userId, kind) {
+  return `${API_URL}/api/admin/security/verifications/${encodeURIComponent(userId)}/${encodeURIComponent(kind)}`
+}
+
+export async function reviewIdentitySubmission(token, payload) {
+  return adminSecurityRequest('/verifications', token, { method: 'PATCH', body: JSON.stringify(payload) })
+}
+
 export async function getSecurityListings(token, params = {}) {
   const query = new URLSearchParams(params);
   return adminSecurityRequest(`/listings?${query}`, token);
