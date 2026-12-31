@@ -138,6 +138,7 @@ app.get('/health', (req, res) => {
 });
 
 app.use('/api/auth', require('./routes/auth'));
+app.use('/api/agents', require('./routes/agents'));
 app.use('/api/products', require('./routes/products'));
 app.use('/api/market-prices', require('./routes/marketPrices'));
 app.use('/api/offers', require('./routes/offers'));
