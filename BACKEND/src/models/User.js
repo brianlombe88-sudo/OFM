@@ -9,7 +9,7 @@ const UserSchema = new mongoose.Schema({
   password: { type: String, required: true },
   role: {
     type: String,
-    enum: ['buyer', 'farmer', 'marketeer', 'transporter', 'admin'],
+    enum: ['buyer', 'farmer', 'marketeer', 'transporter', 'agent', 'admin'],
     default: 'buyer'
   },
   defaultCurrency: { type: String, enum: SUPPORTED_CURRENCIES, default: DEFAULT_CURRENCY },
@@ -20,6 +20,19 @@ const UserSchema = new mongoose.Schema({
     address: String
   },
   isActive: { type: Boolean, default: true },
+  agentStatus: { type: String, enum: ['not_applicable', 'pending', 'approved', 'rejected'], default: 'not_applicable', index: true },
+  agentInvitedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+  agentApprovedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+  agentApprovedAt: { type: Date, default: null },
+  agentReviewNote: { type: String, default: '', maxlength: 1000 },
+  verification: {
+    status: { type: String, enum: ['not_submitted', 'pending', 'verified', 'rejected'], default: 'not_submitted' },
+    submittedAt: { type: Date, default: null },
+    reviewedAt: { type: Date, default: null },
+    reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    reviewNote: { type: String, default: '', maxlength: 1000 },
+    documents: [{ type: String, maxlength: 2000 }]
+  },
   rating: { type: Number, default: 5, min: 0, max: 5 },
   completedTransactions: { type: Number, default: 0 },
   profilePhoto: String,
