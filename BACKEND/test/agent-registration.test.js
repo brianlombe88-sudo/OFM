@@ -64,3 +64,16 @@ test('new invited farmers and transporters are blocked from role operations unti
   requireVerifiedAccount({ user: { role: 'admin' } }, adminResponse, () => { nextCalled = true; });
   assert.equal(nextCalled, true);
 });
+
+test('only administrators can approve agent applications', async () => {
+  const { reviewAgent } = require('../src/controllers/agentController');
+  const response = {
+    statusCode: 200,
+    body: null,
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; }
+  };
+  await reviewAgent({ user: { role: 'agent' }, params: { id: '507f1f77bcf86cd799439011' }, body: { action: 'approve', reason: 'Test approval reason' } }, response);
+  assert.equal(response.statusCode, 403);
+  assert.match(response.body.message, /Only an administrator/);
+});
