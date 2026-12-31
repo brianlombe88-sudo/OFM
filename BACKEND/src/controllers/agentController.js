@@ -84,15 +84,17 @@ const registerInvitedAgent = async (req, res) => {
     });
     await audit(
       { _id: invitation.invitedBy },
-      'agent_application_submitted',
+      invitation.invitedRole === 'agent' ? 'agent_application_submitted' : 'managed_account_registered',
       'user',
       agent._id,
-      'Agent submitted an application using a private invitation.',
-      { email }
+      invitation.invitedRole === 'agent' ? 'Agent submitted an application using a private invitation.' : 'Farmer or transporter registered using a private invitation.',
+      { email, role: invitation.invitedRole }
     );
     res.status(201).json({
-      message: 'Your agent application has been submitted. An administrator must approve it before you can sign in.',
-      application: { id: agent._id, name: agent.name, email: agent.email, status: agent.agentStatus }
+      message: invitation.invitedRole === 'agent'
+        ? 'Your agent application has been submitted. An administrator must approve it before you can sign in.'
+        : 'Your account has been created. Identity and role verification is pending administrator review.',
+      application: { id: agent._id, name: agent.name, email: agent.email, role: agent.role, status: invitation.invitedRole === 'agent' ? agent.agentStatus : agent.verification.status }
     });
   } catch (error) {
     if (error.code === 11000) return res.status(409).json({ message: 'An account with this email already exists.' });
