@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   getSecurityUsers, updateSecurityUser, moderateSecurityListing,
   getSecurityAlerts, updateSecurityAlert, getAdminAuditLogs,
@@ -109,6 +109,7 @@ export default function AdminControlCentre() {
           <span className="acc-eyebrow">OFM · PRIVATE ADMINISTRATION</span>
           <h1>Control &amp; <em>Security Centre</em></h1>
           <p>Manage marketplace integrity, review unusual activity and keep a record of administrative decisions.</p>
+          <p><Link to="/admin-verifications" className="font-semibold text-green-800 underline">Open identity verification reviews</Link></p>
         </div>
         <div className="acc-hero-mark" aria-hidden="true">OFM</div>
       </header>

@@ -5,6 +5,7 @@ const User = require('../models/User');
 const { SUPPORTED_CURRENCIES, DEFAULT_CURRENCY } = require('../constants/currencies');
 const { getJwtSecret } = require('../services/jwtSecret');
 const { recordFailedLogin, recordSuccessfulLogin } = require('../services/securityMonitor');
+const { issueEmailCode } = require('../services/emailVerification');
 
 const validRoles = ['buyer', 'farmer', 'marketeer', 'transporter'];
 const profileFields = new Set(['name', 'phone', 'location', 'bio', 'profilePhoto', 'defaultCurrency']);
@@ -28,7 +29,7 @@ const register = async (req, res) => {
       return res.status(400).json({ message: 'Name, email, phone and password are required' });
     }
     const normalizedName = name.trim();
-    const normalizedEmail = email.trim();
+    const normalizedEmail = email.trim().toLowerCase();
     const normalizedPhone = phone.trim();
     if (!normalizedName || normalizedName.length > 100 ||
         !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) ||
@@ -58,7 +59,13 @@ const register = async (req, res) => {
     const safeRole = normalizeRole(role);
     
     const existing = await User.findOne({ email: normalizedEmail });
-    if (existing) return res.status(400).json({ message: 'Email already registered' });
+    if (existing) {
+      if (!existing.emailVerified) {
+        await issueEmailCode(existing);
+        return res.status(200).json({ requiresEmailVerification: true, email: existing.email, message: 'This account is awaiting email verification. A new code has been sent.' });
+      }
+      return res.status(400).json({ message: 'Email already registered' });
+    }
     
     const user = await User.create({
       name: normalizedName,
@@ -67,29 +74,24 @@ const register = async (req, res) => {
       password,
       role: safeRole,
       defaultCurrency: normalizedCurrency,
-      location
+      location,
+      emailVerified: false,
+      isActive: false
     });
-    
-    const token = jwt.sign(
-      { id: user._id }, 
-      jwtSecret,
-      { expiresIn: '30d' }
-    );
-    
-    res.status(201).json({
-      token,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        isFacilityAgent: Boolean(user.isFacilityAgent),
-        defaultCurrency: user.defaultCurrency
-      }
+
+    // New accounts remain inactive and receive no session token until the email is verified.
+    await issueEmailCode(user);
+    return res.status(201).json({
+      requiresEmailVerification: true,
+      email: user.email,
+      message: 'Check your email for a six-digit verification code.'
     });
   } catch (error) {
     if (error.code === 'JWT_SECRET_MISSING') {
       return res.status(503).json({ message: 'Authentication service is unavailable' });
+    }
+    if (error.code === 'EMAIL_DELIVERY_NOT_CONFIGURED' || error.code === 'EMAIL_DELIVERY_FAILED') {
+      return res.status(503).json({ message: error.message });
     }
     if (error.name === 'ValidationError') {
       return res.status(400).json({ message: 'Registration details are invalid' });
@@ -106,7 +108,7 @@ const login = async (req, res) => {
         typeof req.body.email !== 'string' || typeof req.body.password !== 'string') {
       return res.status(400).json({ message: 'Email and password are required' });
     }
-    const email = req.body.email.trim();
+    const email = req.body.email.trim().toLowerCase();
     const password = req.body.password;
     if (!email || !password || password.length > 128) {
       return res.status(400).json({ message: 'Email and password are required' });
@@ -124,6 +126,7 @@ const login = async (req, res) => {
       return res.status(401).json({ message: 'Invalid credentials' });
     }
     
+    if (!user.emailVerified) return res.status(403).json({ code: 'EMAIL_VERIFICATION_REQUIRED', message: 'Verify your email address before signing in.' });
     if (!user.isActive) return res.status(401).json({ message: 'Account deactivated' });
     await recordSuccessfulLogin(req, user);
     
@@ -141,7 +144,10 @@ const login = async (req, res) => {
         email: user.email,
         role: user.role,
         isFacilityAgent: Boolean(user.isFacilityAgent),
-        defaultCurrency: user.defaultCurrency
+        defaultCurrency: user.defaultCurrency,
+        emailVerified: Boolean(user.emailVerified),
+        isIdVerified: Boolean(user.isIdVerified),
+        verificationStatus: user.verificationStatus || 'not_submitted'
       }
     });
   } catch (error) {
@@ -262,7 +268,9 @@ const ownerSetup = async (req, res) => {
       phone: ownerPhone,
       password,
       role: 'admin',
-      isActive: true
+      isActive: true,
+      emailVerified: true,
+      emailVerifiedAt: new Date()
     });
     ownerCreated = true;
 

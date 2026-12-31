@@ -20,6 +20,9 @@ import AdminControlCentre from './pages/AdminControlCentre'
 import Login from './pages/Login'
 import OwnerSetup from './pages/OwnerSetup'
 import Register from './pages/Register'
+import VerifyEmail from './pages/VerifyEmail'
+import IdentityVerification from './pages/IdentityVerification'
+import AdminVerifications from './pages/AdminVerifications'
 import Nav from './components/Nav'
 import RoleGate from './components/RoleGate'
 
@@ -46,9 +49,12 @@ export default function App() {
           <Route path="/transporter-dashboard" element={<RoleGate allowedRoles={['transporter']}><TransporterDashboard /></RoleGate>} />
           <Route path="/admin-dashboard" element={<RoleGate allowedRoles={['admin']}><AdminDashboard /></RoleGate>} />
           <Route path="/admin-control" element={<RoleGate allowedRoles={['admin']}><AdminControlCentre /></RoleGate>} />
+          <Route path="/admin-verifications" element={<RoleGate allowedRoles={['admin']}><AdminVerifications /></RoleGate>} />
           <Route path="/login" element={<Login />} />
           <Route path="/owner-setup" element={<OwnerSetup />} />
           <Route path="/register" element={<Register />} />
+          <Route path="/verify-email" element={<VerifyEmail />} />
+          <Route path="/identity-verification" element={<RoleGate allowedRoles={["farmer", "marketeer", "transporter"]}><IdentityVerification /></RoleGate>} />
         </Routes>
       </main>
     </div>

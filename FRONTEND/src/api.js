@@ -1,4 +1,5 @@
 const USE_SAME_ORIGIN_GATEWAY = import.meta.env.PROD && !import.meta.env.VITE_API_URL
+const PREVIEW_AUTH_DISABLED = import.meta.env.VITE_PREVIEW_AUTH_DISABLED === 'true'
 const API_URL = import.meta.env.VITE_API_URL || (
   import.meta.env.PROD
     ? ''
@@ -144,10 +145,22 @@ export async function health() {
 }
 
 export async function register(user) {
+  if (PREVIEW_AUTH_DISABLED) return { message: 'Account creation is disabled in this review preview. Please use the official OFM website for real account activity.' }
   return submitAuthRequest('/api/auth/register', user)
 }
 
+export async function verifyEmail(email, code) {
+  if (PREVIEW_AUTH_DISABLED) return { message: 'Email verification is disabled in this review preview.' }
+  return submitAuthRequest('/api/auth/email/verify', { email, code })
+}
+
+export async function resendEmailVerification(email) {
+  if (PREVIEW_AUTH_DISABLED) return { message: 'Email verification is disabled in this review preview.' }
+  return submitAuthRequest('/api/auth/email/resend', { email })
+}
+
 export async function login(creds) {
+  if (PREVIEW_AUTH_DISABLED) return { message: 'Sign-in is disabled in this review preview. Please use the official OFM website for real account activity.' }
   return submitAuthRequest('/api/auth/login', creds)
 }
 
@@ -563,6 +576,31 @@ export async function getAdminPromotions(token) {
 }
 export async function featureAdminListing(token, payload) {
   return adminSecurityRequest('/promotions/featured', token, { method: 'POST', body: JSON.stringify(payload) });
+}
+
+
+export async function submitIdentityVerification(documents, token) {
+  if (PREVIEW_AUTH_DISABLED) throw new Error('Identity document submission is disabled in this review preview.')
+  const response = await fetch(`${API_URL}/api/auth/verification/submit`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ documents, consent: true })
+  })
+  const data = await parseApiResponse(response)
+  if (!response.ok) throw new Error(data.message || 'Identity submission failed.')
+  return data
+}
+
+export async function getIdentitySubmissions(token) {
+  return adminSecurityRequest('/verifications', token)
+}
+
+export async function getIdentityDocumentUrl(userId, kind) {
+  return `${API_URL}/api/admin/security/verifications/${encodeURIComponent(userId)}/${encodeURIComponent(kind)}`
+}
+
+export async function reviewIdentitySubmission(token, payload) {
+  return adminSecurityRequest('/verifications', token, { method: 'PATCH', body: JSON.stringify(payload) })
 }
 
 export async function getSecurityListings(token, params = {}) {
