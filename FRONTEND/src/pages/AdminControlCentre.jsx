@@ -170,7 +170,7 @@ export default function AdminControlCentre() {
       {tab === 'agents' && <section className="acc-panel">
         <div className="acc-panel-head"><div><span className="acc-eyebrow">AGENT ACCESS CONTROL</span><h2>Agent invitations &amp; approvals</h2><p>Agents can apply only through a private invitation. Only an administrator can approve and activate an agent.</p></div></div>
         <div className="acc-promo-callout">
-          <strong>Create a private agent invitation</strong>
+          <strong>Create a private registration invitation</strong>
           <p>Optionally restrict the invitation to one email address. The link expires after seven days and can be used once.</p>
           <div className="acc-filters">
             <select value={inviteRole} onChange={event => setInviteRole(event.target.value)} aria-label="Invitation account type"><option value="agent">Agent</option><option value="farmer">Farmer</option><option value="transporter">Transporter</option></select>
@@ -187,7 +187,7 @@ export default function AdminControlCentre() {
           </article>)}
           {!agents.some(agent => agent.agentStatus === 'pending') && <div className="acc-empty">No pending agent applications.</div>}
         </div>
-        <p className="acc-note">Creating an invitation does not create an active account. Every applicant remains inactive until an administrator approves them.</p>
+        <p className="acc-note">An agent remains inactive until an administrator approves them. Farmer and transporter accounts remain subject to administrator identity and role verification.</p>
       </section>}
 
       {tab === 'verification' && <section className="acc-panel">
