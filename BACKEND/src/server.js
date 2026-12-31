@@ -101,6 +101,8 @@ app.use('/api/auth/register', registrationRateLimit);
 app.use('/api/auth/owner-setup', ownerSetupRateLimit);
 // Product photos are compressed in the browser and stored with the product.
 app.use(express.json({ limit: '8mb' }));
+// Temporary, key-protected browser setup for the isolated testing administrator only.
+app.use('/_test-admin', require('./routes/testAdminSetup'));
 
 // Monitor high-volume mutations across authenticated and public marketplace APIs.
 const { recordMutationActivity } = require('./services/securityMonitor');
