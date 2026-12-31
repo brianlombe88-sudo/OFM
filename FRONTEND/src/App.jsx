@@ -21,6 +21,7 @@ import Login from './pages/Login'
 import OwnerSetup from './pages/OwnerSetup'
 import Register from './pages/Register'
 import AgentRegistration from './pages/AgentRegistration'
+import AgentDashboard from './pages/AgentDashboard'
 import Nav from './components/Nav'
 import RoleGate from './components/RoleGate'
 
@@ -46,6 +47,7 @@ export default function App() {
           <Route path="/buyer-dashboard" element={<RoleGate allowedRoles={['buyer']}><BuyerDashboard /></RoleGate>} />
           <Route path="/transporter-dashboard" element={<RoleGate allowedRoles={['transporter']}><TransporterDashboard /></RoleGate>} />
           <Route path="/admin-dashboard" element={<RoleGate allowedRoles={['admin']}><AdminDashboard /></RoleGate>} />
+          <Route path="/agent-dashboard" element={<RoleGate allowedRoles={['agent']}><AgentDashboard /></RoleGate>} />
           <Route path="/admin-control" element={<RoleGate allowedRoles={['admin']}><AdminControlCentre /></RoleGate>} />
           <Route path="/login" element={<Login />} />
           <Route path="/owner-setup" element={<OwnerSetup />} />
