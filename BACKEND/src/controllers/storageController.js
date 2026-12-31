@@ -5,6 +5,7 @@ const Order = require('../models/Order');
 const StorageFacility = require('../models/StorageFacility');
 const StorageRequest = require('../models/StorageRequest');
 const Notification = require('../models/Notification');
+const AdminAuditLog = require('../models/AdminAuditLog');
 const { canRequestStorage } = require('../services/storageState');
 
 const OPEN_STATUSES = ['requested', 'approved', 'received', 'stored'];
@@ -86,6 +87,12 @@ async function createFacility(req, res) {
     if (req.user.role === 'agent' && !req.user.isFacilityAgent) {
       await User.updateOne({ _id: req.user._id }, { $set: { isFacilityAgent: true } });
     }
+    await AdminAuditLog.create({
+      actor: req.user._id, action: req.user.role === 'admin' ? 'storage_facility_created_by_admin' : 'storage_facility_submitted_by_agent',
+      targetType: 'system', targetId: facility._id,
+      reason: req.user.role === 'admin' ? 'Administrator registered a storage facility.' : 'Approved agent submitted a storage facility for review.',
+      metadata: { entityType: 'storage_facility', status: facility.status, marketName: facility.marketName }
+    });
     const populated = await StorageFacility.findById(facility._id).populate('agents', 'name email phone role');
     res.status(201).json({ facility: populated, message: req.user.role === 'admin' ? 'Facility registered and activated by the administrator.' : 'Facility submitted for administrator approval. It will become active after the site and its capacity are verified.' });
   } catch (error) {
@@ -100,10 +107,16 @@ async function updateFacility(req, res) {
     const body = req.body || {};
     const allowed = ['pending', 'active', 'suspended'];
     if (!allowed.includes(body.status)) return res.status(400).json({ message: 'Choose pending, active or suspended.' });
+    const reason = typeof body.reason === 'string' ? body.reason.trim().slice(0, 1000) : '';
+    if (reason.length < 4) return res.status(400).json({ message: 'Provide a reason of at least 4 characters.' });
     const facility = await StorageFacility.findByIdAndUpdate(
       req.params.id, { $set: { status: body.status } }, { new: true, runValidators: true }
     ).populate('agents', 'name email phone role');
     if (!facility) return res.status(404).json({ message: 'Facility not found.' });
+    await AdminAuditLog.create({
+      actor: req.user._id, action: 'storage_facility_status_changed', targetType: 'system', targetId: facility._id,
+      reason, metadata: { entityType: 'storage_facility', status: body.status }
+    });
     res.json({ facility, message: `Facility status changed to ${body.status}.` });
   } catch (error) {
     res.status(500).json({ message: 'Unable to update facility.' });
