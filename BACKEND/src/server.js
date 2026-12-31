@@ -91,9 +91,12 @@ app.use(cors({
 // Production exposes only an authenticated, read-only aggregate metadata endpoint.
 app.use('/internal/testing', require('./routes/testingReadBridge'));
 
-// Only the Vercel edge gateway may reach API routes. The testing bridge proxy
-// sits behind the same gateway guard and is available only through /api.
-app.use('/api', createGatewaySecretGuard());
+// Production keeps the Vercel gateway-key guard enabled by default.
+// The isolated shared testing service may disable this extra edge-key layer
+// with OFM_GATEWAY_REQUIRED=false; it contains test data only.
+if (process.env.OFM_GATEWAY_REQUIRED !== 'false') {
+  app.use('/api', createGatewaySecretGuard());
+}
 app.use('/api/internal/production', require('./routes/productionReadBridge'));
 app.use('/api', apiRateLimit);
 app.use('/api/auth/login', loginRateLimit);
