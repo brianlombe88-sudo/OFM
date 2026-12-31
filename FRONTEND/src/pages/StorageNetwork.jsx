@@ -116,13 +116,43 @@ export default function StorageNetwork() {
   }
 
   async function changeFacilityStatus(id, status) {
+    const reason = window.prompt('Record why this facility status is changing (at least 8 characters):')
+    if (!reason || reason.trim().length < 8) return
     setBusy(id); setError(''); setNotice('')
     try {
-      const result = await updateStorageFacility(id, status, token)
+      const result = await updateStorageFacility(id, { status, reason }, token)
       if (!result.facility) throw new Error(result.message || 'Facility status could not be changed.')
       setNotice(result.message || 'Facility updated.')
       await load()
     } catch (err) { setError(err.message || 'Facility update failed.') }
+    finally { setBusy('') }
+  }
+
+  async function assignFacilityAgent(id) {
+    const agentEmail = window.prompt('Enter the email of an active, administrator-approved OFM Agent:')
+    if (!agentEmail || !agentEmail.trim()) return
+    const reason = window.prompt('Record why this agent is being assigned (at least 8 characters):')
+    if (!reason || reason.trim().length < 8) return
+    setBusy(id); setError(''); setNotice('')
+    try {
+      const result = await updateStorageFacility(id, { agentEmail: agentEmail.trim(), reason }, token)
+      if (!result.facility) throw new Error(result.message || 'Agent could not be assigned.')
+      setNotice(result.message || 'Facility agent assigned.')
+      await load()
+    } catch (err) { setError(err.message || 'Agent assignment failed.') }
+    finally { setBusy('') }
+  }
+
+  async function removeFacilityAgent(id) {
+    const reason = window.prompt('Record why this agent assignment is being removed (at least 8 characters):')
+    if (!reason || reason.trim().length < 8) return
+    setBusy(id); setError(''); setNotice('')
+    try {
+      const result = await updateStorageFacility(id, { removeAgent: true, reason }, token)
+      if (!result.facility) throw new Error(result.message || 'Agent assignment could not be removed.')
+      setNotice(result.message || 'Facility agent assignment removed.')
+      await load()
+    } catch (err) { setError(err.message || 'Agent removal failed.') }
     finally { setBusy('') }
   }
 
@@ -142,7 +172,7 @@ export default function StorageNetwork() {
     {error && <div role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</div>}
 
     {isAdmin && <section className="surface-card mb-6 p-5">
-      <p className="section-kicker">Administration</p><h2 className="mb-4 text-xl font-bold">Register a participating facility</h2>
+      <p className="section-kicker">Administration</p><h2 className="mb-2 text-xl font-bold">Register a verified participating facility</h2><p className="mb-4 text-sm text-gray-600">Only register a site after checking its location, operator and stated capacity. Administrator-created facilities become active immediately.</p>
       <form onSubmit={registerFacility} className="grid gap-3 sm:grid-cols-2">
         <Field label="Facility name" value={facilityForm.name} onChange={v => setFacilityForm({...facilityForm,name:v})} required />
         <Field label="Market name" value={facilityForm.marketName} onChange={v => setFacilityForm({...facilityForm,marketName:v})} required />
@@ -151,7 +181,7 @@ export default function StorageNetwork() {
         <Field label="Town" value={facilityForm.town} onChange={v => setFacilityForm({...facilityForm,town:v})} required />
         <Field label="Physical address / market section" value={facilityForm.address} onChange={v => setFacilityForm({...facilityForm,address:v})} required />
         <Field label="Contact phone (optional)" value={facilityForm.contactPhone} onChange={v => setFacilityForm({...facilityForm,contactPhone:v})} />
-        <Field label="Facility agent email (existing OFM account)" value={facilityForm.agentEmail} onChange={v => setFacilityForm({...facilityForm,agentEmail:v})} type="email" />
+        <Field label="Approved facility agent email (optional)" value={facilityForm.agentEmail} onChange={v => setFacilityForm({...facilityForm,agentEmail:v})} type="email" />
         <label className="grid gap-1 text-sm font-semibold">Storage capacity
           <input className="form-control" type="number" min="0.01" step="0.01" value={facilityForm.capacity} onChange={e => setFacilityForm({...facilityForm,capacity:e.target.value})} required />
         </label>
@@ -160,7 +190,7 @@ export default function StorageNetwork() {
             {['kg','tonnes','crates','bags','boxes','units'].map(unit => <option key={unit}>{unit}</option>)}
           </select>
         </label>
-        <div className="sm:col-span-2"><button className="btn-primary" disabled={busy === 'facility'}>{busy === 'facility' ? 'Registering…' : 'Register facility as pending'}</button></div>
+        <div className="sm:col-span-2"><button className="btn-primary" disabled={busy === 'facility'}>{busy === 'facility' ? 'Registering…' : 'Register and activate facility'}</button></div>
       </form>
     </section>}
 
@@ -201,6 +231,8 @@ export default function StorageNetwork() {
               {facility.status !== 'active' && <button className="btn-primary" disabled={busy === facility._id} onClick={() => changeFacilityStatus(facility._id,'active')}>Activate after verification</button>}
               {facility.status === 'active' && <button className="btn-secondary" disabled={busy === facility._id} onClick={() => changeFacilityStatus(facility._id,'suspended')}>Suspend</button>}
               {facility.status === 'suspended' && <button className="btn-secondary" disabled={busy === facility._id} onClick={() => changeFacilityStatus(facility._id,'pending')}>Return to pending</button>}
+              <button className="btn-secondary" disabled={busy === facility._id} onClick={() => assignFacilityAgent(facility._id)}>{facility.agents?.length ? 'Replace assigned agent' : 'Assign approved agent'}</button>
+              {facility.agents?.length > 0 && <button className="btn-secondary" disabled={busy === facility._id} onClick={() => removeFacilityAgent(facility._id)}>Remove agent</button>}
             </div>}
             {isAdmin && facility.agents?.length > 0 && <p className="mt-3 text-xs text-gray-500">Agent: {facility.agents.map(agent => agent.name).join(', ')}</p>}
           </article>)}

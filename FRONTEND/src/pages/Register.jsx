@@ -6,9 +6,7 @@ import { DEFAULT_SELLER_CURRENCY } from '../utils/currency'
 
 const roleOptions = [
   { value: 'buyer', label: 'Buyer' },
-  { value: 'farmer', label: 'Farmer' },
-  { value: 'marketeer', label: 'Marketeer' },
-  { value: 'transporter', label: 'Transporter' }
+  { value: 'marketeer', label: 'Marketeer' }
 ]
 
 const dashboardForRole = {
