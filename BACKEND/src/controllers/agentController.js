@@ -18,13 +18,17 @@ const createInvitation = async (req, res) => {
   try {
     if (!canManageInvitations(req.user)) return res.status(403).json({ message: 'Only an administrator or approved agent can issue agent invitations.' });
     const invitedEmail = clean(req.body?.email, 254).toLowerCase() || null;
+    const invitedRole = clean(req.body?.role, 30).toLowerCase() || 'agent';
+    if (!['agent', 'farmer', 'transporter'].includes(invitedRole)) {
+      return res.status(400).json({ message: 'Invitations may be issued for agent, farmer or transporter accounts only.' });
+    }
     if (invitedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(invitedEmail)) {
       return res.status(400).json({ message: 'Enter a valid email address or leave it blank.' });
     }
     const rawToken = crypto.randomBytes(32).toString('hex');
     const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
     const invitation = await AgentInvitation.create({
-      tokenHash, invitedEmail, invitedBy: req.user._id,
+      tokenHash, invitedEmail, invitedRole, invitedBy: req.user._id,
       expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
     });
     await audit(req.user, 'agent_invitation_created', 'system', invitation._id, 'Created a single-use agent invitation.', { invitedEmail });
@@ -32,6 +36,7 @@ const createInvitation = async (req, res) => {
       invitation: {
         token: rawToken,
         invitedEmail,
+        invitedRole,
         expiresAt: invitation.expiresAt
       },
       message: 'Share this private invitation token directly with the intended applicant. It can be used once.'
@@ -71,8 +76,11 @@ const registerInvitedAgent = async (req, res) => {
     if (!claimed) return res.status(409).json({ message: 'This invitation has already been used.' });
 
     const agent = await User.create({
-      name, email, phone, password, role: 'agent', isActive: false,
-      agentStatus: 'pending', agentInvitedBy: invitation.invitedBy
+      name, email, phone, password, role: invitation.invitedRole,
+      isActive: invitation.invitedRole !== 'agent',
+      agentStatus: invitation.invitedRole === 'agent' ? 'pending' : 'not_applicable',
+      agentInvitedBy: invitation.invitedRole === 'agent' ? invitation.invitedBy : null,
+      verification: invitation.invitedRole === 'agent' ? undefined : { status: 'pending', submittedAt: new Date() }
     });
     await audit(
       { _id: invitation.invitedBy },
