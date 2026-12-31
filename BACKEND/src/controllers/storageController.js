@@ -41,7 +41,7 @@ async function listManagedFacilities(req, res) {
 
 async function listMyFacilities(req, res) {
   try {
-    const facilities = await StorageFacility.find({ agents: req.user._id, status: 'active' })
+    const facilities = await StorageFacility.find({ agents: req.user._id })
       .select('-createdBy')
       .sort({ marketName: 1 });
     res.json({ facilities });
@@ -77,7 +77,7 @@ async function createFacility(req, res) {
       },
       contactPhone: String(body.contactPhone || '').trim(),
       capacity: Number(body.capacity), capacityUnit: body.capacityUnit.trim(),
-      agents: agent ? [agent._id] : [], createdBy: req.user._id, status: 'pending'
+      agents: req.user.role === 'agent' ? [req.user._id] : agent ? [agent._id] : [], createdBy: req.user._id, status: req.user.role === 'admin' ? 'active' : 'pending'
     });
     if (agent) {
       agent.isFacilityAgent = true;
