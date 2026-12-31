@@ -225,6 +225,11 @@ async function updateRequest(req, res) {
       request.paymentConfirmedAt = new Date();
       request.events.push({ status: 'payment_confirmed', note: 'Payment manually checked and confirmed. Reference: ' + paymentReference.slice(0, 120), actor: req.user._id, at: new Date() });
       await request.save();
+      await AdminAuditLog.create({
+        actor: req.user._id, action: 'storage_payment_confirmed', targetType: 'system', targetId: request._id,
+        reason: 'Facility agent or administrator manually confirmed buyer payment.',
+        metadata: { entityType: 'storage_request', paymentReference: request.paymentReference, facilityId: String(facility._id) }
+      });
       await notify(request.buyer, request, 'Payment confirmed', 'The facility agent has recorded confirmation of your payment.');
       await notify(request.seller, request, 'Payment confirmed', 'The facility agent has recorded confirmation of the buyer payment.');
       return res.json({ request, message: 'Buyer payment confirmation recorded.' });
