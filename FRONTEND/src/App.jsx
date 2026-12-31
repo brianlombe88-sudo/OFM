@@ -20,6 +20,7 @@ import AdminControlCentre from './pages/AdminControlCentre'
 import Login from './pages/Login'
 import OwnerSetup from './pages/OwnerSetup'
 import Register from './pages/Register'
+import AgentRegistration from './pages/AgentRegistration'
 import Nav from './components/Nav'
 import RoleGate from './components/RoleGate'
 
@@ -49,6 +50,7 @@ export default function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/owner-setup" element={<OwnerSetup />} />
           <Route path="/register" element={<Register />} />
+          <Route path="/agent-register" element={<AgentRegistration />} />
         </Routes>
       </main>
     </div>
