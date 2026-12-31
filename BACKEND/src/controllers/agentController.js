@@ -147,4 +147,49 @@ const reviewAgent = async (req, res) => {
   }
 };
 
-module.exports = { createInvitation, registerInvitedAgent, listPendingAgents, reviewAgent };
+
+const listPendingVerification = async (req, res) => {
+  try {
+    if (req.user?.role !== 'admin') return res.status(403).json({ message: 'Administrator review is required.' });
+    const accounts = await User.find({
+      role: { $in: ['farmer', 'transporter'] },
+      'verification.status': { $in: ['pending', 'rejected'] }
+    }).select('-password').populate('agentInvitedBy', 'name email role').sort({ createdAt: -1 }).limit(100).lean();
+    res.json({ accounts });
+  } catch (error) {
+    console.error('Verification queue could not be loaded:', error.message);
+    res.status(500).json({ message: 'Unable to load verification queue.' });
+  }
+};
+
+const reviewManagedAccount = async (req, res) => {
+  try {
+    if (req.user?.role !== 'admin') return res.status(403).json({ message: 'Only an administrator can verify farmer and transporter accounts.' });
+    const { id } = req.params;
+    const action = req.body?.action;
+    const reason = clean(req.body?.reason, 1000);
+    if (!mongoose.Types.ObjectId.isValid(id) || !['verify', 'reject'].includes(action) || reason.length < 8) {
+      return res.status(400).json({ message: 'Choose verify or reject and provide a reason of at least 8 characters.' });
+    }
+    const account = await User.findOne({ _id: id, role: { $in: ['farmer', 'transporter'] } });
+    if (!account) return res.status(404).json({ message: 'Farmer or transporter account not found.' });
+    if (account.verification?.status !== 'pending') return res.status(409).json({ message: 'Only pending accounts can be reviewed.' });
+    account.verification.status = action === 'verify' ? 'verified' : 'rejected';
+    account.verification.reviewedAt = new Date();
+    account.verification.reviewedBy = req.user._id;
+    account.verification.reviewNote = reason;
+    account.isIdVerified = action === 'verify';
+    if (account.role === 'farmer') account.isFarmVerified = action === 'verify';
+    await account.save();
+    await audit(req.user, action === 'verify' ? 'managed_account_verified' : 'managed_account_verification_rejected', 'user', account._id, reason, { role: account.role });
+    res.json({
+      message: action === 'verify' ? 'Account verified.' : 'Account verification rejected.',
+      account: { id: account._id, name: account.name, email: account.email, role: account.role, verification: account.verification }
+    });
+  } catch (error) {
+    console.error('Managed account verification failed:', error.message);
+    res.status(500).json({ message: 'Unable to review account verification.' });
+  }
+};
+
+module.exports = { createInvitation, registerInvitedAgent, listPendingAgents, reviewAgent, listPendingVerification, reviewManagedAccount };
