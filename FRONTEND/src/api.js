@@ -608,3 +608,7 @@ export async function reviewManagedAccount(token, id, action, reason) {
     method: 'PATCH', body: JSON.stringify({ action, reason })
   });
 }
+
+export async function getMyAgentRegistrations(token) {
+  return agentRequest('/my-registrations', token);
+}
