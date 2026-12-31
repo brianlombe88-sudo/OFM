@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { createAgentInvitation } from '../api';
+import AgentFacilitiesPanel from '../components/AgentFacilitiesPanel';
 
 const token = () => localStorage.getItem('fm_token');
 
@@ -54,6 +55,7 @@ export default function AgentDashboard() {
           <p className="mt-2 text-sm">Share this link directly with the intended applicant. It can only be used once.</p>
         </section>}
         <p className="mt-6 text-sm text-gray-600">Agent applications cannot be approved by agents. Farmer and transporter accounts remain pending identity and role verification until an administrator reviews them.</p>
+        <AgentFacilitiesPanel />
         <Link className="mt-4 inline-block font-semibold text-green-800 underline" to="/storage">Open storage network</Link>
       </section>
     </main>
