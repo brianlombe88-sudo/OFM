@@ -83,8 +83,11 @@ async function createFacility(req, res) {
       agent.isFacilityAgent = true;
       await agent.save();
     }
+    if (req.user.role === 'agent' && !req.user.isFacilityAgent) {
+      await User.updateOne({ _id: req.user._id }, { $set: { isFacilityAgent: true } });
+    }
     const populated = await StorageFacility.findById(facility._id).populate('agents', 'name email phone role');
-    res.status(201).json({ facility: populated, message: 'Facility registered as pending. Activate it after verifying the site and its capacity.' });
+    res.status(201).json({ facility: populated, message: req.user.role === 'admin' ? 'Facility registered and activated by the administrator.' : 'Facility submitted for administrator approval. It will become active after the site and its capacity are verified.' });
   } catch (error) {
     if (error.name === 'ValidationError') return res.status(400).json({ message: 'Facility details are invalid.' });
     res.status(500).json({ message: 'Unable to register facility.' });
