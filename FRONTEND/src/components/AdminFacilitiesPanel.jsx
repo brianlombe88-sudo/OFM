@@ -41,7 +41,7 @@ export default function AdminFacilitiesPanel() {
     if (!reason || reason.trim().length < 4) return;
     setBusy(true); setError(''); setNotice('');
     try {
-      await updateStorageFacility(item._id, status, token());
+      await updateStorageFacility(item._id, status, token(), reason);
       setNotice('Facility status updated.');
       await refresh();
     } catch (err) { setError(err.message || 'Unable to update facility.'); }
