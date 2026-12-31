@@ -25,7 +25,7 @@ export default function StorageNetwork() {
   const user = currentUser()
   const role = user?.role || ''
   const isAdmin = role === 'admin'
-  const isAgent = Boolean(user?.isFacilityAgent) || role === 'facility_agent'
+  const isAgent = role === 'agent' || Boolean(user?.isFacilityAgent) || role === 'facility_agent'
   const isBuyer = role === 'buyer'
   const [facilities, setFacilities] = useState([])
   const [orders, setOrders] = useState([])
@@ -92,9 +92,13 @@ export default function StorageNetwork() {
   }
 
   async function actOnRequest(id, action) {
+    const note = action === 'confirm_payment'
+      ? window.prompt('Enter the verified payment receipt or transaction reference:')
+      : ''
+    if (action === 'confirm_payment' && (!note || note.trim().length < 4)) return
     setBusy(id); setError(''); setNotice('')
     try {
-      const result = await updateStorageRequest(id, action, '', token)
+      const result = await updateStorageRequest(id, action, note, token)
       if (!result.request) throw new Error(result.message || 'Storage update failed.')
       setNotice(result.message || 'Storage request updated.')
       await load()
@@ -211,7 +215,7 @@ export default function StorageNetwork() {
         <div className="mb-3"><p className="section-kicker">{isAgent ? 'Facility operations' : 'Order-linked records'}</p><h2 className="text-2xl font-bold">Storage requests</h2></div>
         {requests.length ? <div className="grid gap-3">
           {requests.map(request => {
-            const agentActions = request.status === 'requested' ? [['approve','Approve'],['reject','Decline']] : request.status === 'approved' ? [['receive','Record received']] : request.status === 'received' ? [['store','Mark stored']] : request.status === 'stored' ? [['collect','Confirm collection']] : []
+            const agentActions = request.status === 'requested' ? [['approve','Approve'],['reject','Decline']] : request.status === 'approved' ? [['receive','Record received']] : request.status === 'received' ? [['store','Mark stored']] : request.status === 'stored' ? (request.paymentStatus === 'confirmed' ? [['collect','Confirm collection']] : [['confirm_payment','Confirm buyer payment']]) : []
             return <article key={request._id} className="surface-card p-5">
               <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="section-kicker">{request.productTitle}</p><h3 className="text-lg font-bold">{request.quantity} {request.unit}</h3><p className="text-sm text-gray-600">{request.facility?.name} · {request.facility?.marketName}</p></div><span className="status-pill">{statusText[request.status] || request.status}</span></div>
               <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
@@ -219,6 +223,7 @@ export default function StorageNetwork() {
                 <p>Order: <strong>#{String(request.order?._id || request.order || '').slice(-8).toUpperCase()}</strong></p>
                 <p>Requested: <strong>{new Date(request.createdAt).toLocaleDateString()}</strong></p>
               </div>
+              {request.status === 'stored' && <p className="mt-2 text-sm">Buyer payment: <strong>{request.paymentStatus === 'confirmed' ? 'Confirmed' : 'Awaiting agent confirmation'}</strong>{request.paymentReference ? ' · Reference: ' + request.paymentReference : ''}</p>}
               {request.collectionReference && <div className="mt-3 rounded-lg border border-green-200 bg-green-50 p-3 text-sm"><span className="text-green-900">Collection reference</span><p className="font-mono text-lg font-bold tracking-wider text-green-950">{request.collectionReference}</p><p className="text-xs text-green-900">Keep this reference for collection. Present it to the facility agent.</p></div>}
               {request.buyerNote && <p className="mt-3 text-sm text-gray-600">Buyer note: {request.buyerNote}</p>}
               {isBuyer && request.status === 'requested' && <button className="mt-3 text-sm font-semibold text-red-700" disabled={busy === request._id} onClick={() => actOnRequest(request._id,'cancel')}>Cancel request</button>}
