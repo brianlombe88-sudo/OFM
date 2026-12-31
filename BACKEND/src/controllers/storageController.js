@@ -213,12 +213,26 @@ async function updateRequest(req, res) {
       request.status = 'received';
     } else if (action === 'store' && (isAgent || isAdmin) && request.status === 'received') {
       request.status = 'stored';
-    } else if (action === 'collect' && (isAgent || isAdmin) && request.status === 'stored') {
+    } else if (action === 'confirm_payment' && (isAgent || isAdmin) && request.status === 'stored' && request.paymentStatus !== 'confirmed') {
+      const paymentReference = note.trim();
+      if (paymentReference.length < 4) return res.status(400).json({ message: 'Enter the verified payment receipt or transaction reference (at least 4 characters).' });
+      request.paymentStatus = 'confirmed';
+      request.paymentReference = paymentReference.slice(0, 120);
+      request.paymentConfirmedBy = req.user._id;
+      request.paymentConfirmedAt = new Date();
+      request.events.push({ status: 'payment_confirmed', note: 'Payment manually checked and confirmed. Reference: ' + paymentReference.slice(0, 120), actor: req.user._id, at: new Date() });
+      await request.save();
+      await notify(request.buyer, request, 'Payment confirmed', 'The facility agent has recorded confirmation of your payment.');
+      await notify(request.seller, request, 'Payment confirmed', 'The facility agent has recorded confirmation of the buyer payment.');
+      return res.json({ request, message: 'Buyer payment confirmation recorded.' });
+    } else if (action === 'collect' && (isAgent || isAdmin) && request.status === 'stored' && request.paymentStatus === 'confirmed') {
       request.status = 'collected';
       if (request.capacityReserved) {
         await StorageFacility.updateOne({ _id: facility._id }, { $inc: { reservedCapacity: -request.quantity } });
         request.capacityReserved = false;
       }
+    } else if (action === 'collect' && (isAgent || isAdmin) && request.status === 'stored' && request.paymentStatus !== 'confirmed') {
+      return res.status(409).json({ message: 'Confirm the buyer payment before releasing the stored goods.' });
     } else {
       return res.status(400).json({ message: 'This action is not available for the current request status or account.' });
     }
