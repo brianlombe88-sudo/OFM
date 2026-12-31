@@ -22,6 +22,7 @@ const UserSchema = new mongoose.Schema({
   isActive: { type: Boolean, default: true },
   agentStatus: { type: String, enum: ['not_applicable', 'pending', 'approved', 'rejected'], default: 'not_applicable', index: true },
   agentInvitedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+  accountCreatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   agentApprovedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   agentApprovedAt: { type: Date, default: null },
   agentReviewNote: { type: String, default: '', maxlength: 1000 },
