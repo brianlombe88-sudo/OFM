@@ -6,7 +6,7 @@ const AgentInvitationSchema = new mongoose.Schema({
   invitedRole: { type: String, enum: ['agent', 'farmer', 'transporter'], required: true },
   invitedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   consumedAt: { type: Date, default: null },
-  expiresAt: { type: Date, required: true, index: true }
+  expiresAt: { type: Date, required: true }
 }, { timestamps: true });
 
 AgentInvitationSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
