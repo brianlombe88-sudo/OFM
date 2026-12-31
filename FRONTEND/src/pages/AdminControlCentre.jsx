@@ -194,7 +194,7 @@ export default function AdminControlCentre() {
         <div className="acc-panel-head"><div><span className="acc-eyebrow">IDENTITY &amp; ROLE CHECKS</span><h2>Farmer and transporter verification</h2><p>Review invited accounts and record a reason for every verification decision.</p></div></div>
         <div className="acc-list">
           {managedAccounts.filter(account => account.verification?.status === 'pending').map(account => <article className="acc-listing" key={account._id}>
-            <div><strong>{account.name}</strong><small>{account.role} · {account.email} · {account.phone}</small><small>Application received {dateTime(account.verification?.submittedAt || account.createdAt)}</small><span className="acc-status inactive">Pending verification</span></div>
+            <div><strong>{account.name}</strong><small>{account.role} · {account.email} · {account.phone}</small><small>Registered by {account.accountCreatedBy?.name || 'OFM administrator'} · {dateTime(account.verification?.submittedAt || account.createdAt)}</small><span className="acc-status inactive">Pending verification</span></div>
             <div className="acc-actions"><button type="button" onClick={() => run(() => {
               const reason = window.prompt('Reason for verifying this account (at least 8 characters):');
               if (!reason || reason.trim().length < 8) throw new Error('Verification cancelled: provide a reason of at least 8 characters.');
