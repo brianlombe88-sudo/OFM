@@ -588,14 +588,23 @@ async function agentRequest(path, token, options = {}) {
 export async function registerInvitedAgent(payload) {
   return agentRequest('/register-invited', null, { method: 'POST', body: JSON.stringify(payload) });
 }
-export async function createAgentInvitation(token, email = '') {
-  return agentRequest('/invitations', token, { method: 'POST', body: JSON.stringify({ email }) });
+export async function createAgentInvitation(token, email = '', role = 'agent') {
+  return agentRequest('/invitations', token, { method: 'POST', body: JSON.stringify({ email, role }) });
 }
 export async function getAgentApplications(token) {
   return agentRequest('/applications', token);
 }
 export async function reviewAgentApplication(token, id, action, reason) {
   return agentRequest(`/applications/${encodeURIComponent(id)}/review`, token, {
+    method: 'PATCH', body: JSON.stringify({ action, reason })
+  });
+}
+
+export async function getPendingManagedAccounts(token) {
+  return agentRequest('/accounts/verification', token);
+}
+export async function reviewManagedAccount(token, id, action, reason) {
+  return agentRequest(`/accounts/${encodeURIComponent(id)}/verification`, token, {
     method: 'PATCH', body: JSON.stringify({ action, reason })
   });
 }
