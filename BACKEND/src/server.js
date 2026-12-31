@@ -77,6 +77,11 @@ const ownerSetupRateLimit = createRateLimiter({
   max: 3,
   message: 'Private account setup is temporarily locked. Please try again later.'
 });
+const agentRegistrationRateLimit = createRateLimiter({
+  windowMs: 60 * 60 * 1000,
+  max: 10,
+  message: 'Too many invited registration attempts. Please try again later.'
+});
 
 // Middleware
 app.use(securityHeaders);
