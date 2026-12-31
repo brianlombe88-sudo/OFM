@@ -120,9 +120,11 @@ export default function StorageNetwork() {
   }
 
   async function changeFacilityStatus(id, status) {
+    const reason = window.prompt('Reason for this facility status change (at least 4 characters):')
+    if (!reason || reason.trim().length < 4) return
     setBusy(id); setError(''); setNotice('')
     try {
-      const result = await updateStorageFacility(id, status, token)
+      const result = await updateStorageFacility(id, status, token, reason)
       if (!result.facility) throw new Error(result.message || 'Facility status could not be changed.')
       setNotice(result.message || 'Facility updated.')
       await load()
@@ -164,7 +166,7 @@ export default function StorageNetwork() {
             {['kg','tonnes','crates','bags','boxes','units'].map(unit => <option key={unit}>{unit}</option>)}
           </select>
         </label>
-        <div className="sm:col-span-2"><button className="btn-primary" disabled={busy === 'facility'}>{busy === 'facility' ? 'Registering…' : 'Register facility as pending'}</button></div>
+        <div className="sm:col-span-2"><button className="btn-primary" disabled={busy === 'facility'}>{busy === 'facility' ? 'Registering…' : 'Register and activate facility'}</button></div>
       </form>
     </section>}
 
