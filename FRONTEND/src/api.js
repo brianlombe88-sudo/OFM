@@ -569,3 +569,33 @@ export async function getSecurityListings(token, params = {}) {
   const query = new URLSearchParams(params);
   return adminSecurityRequest(`/listings?${query}`, token);
 }
+
+ 
+// Agent registration and approval
+async function agentRequest(path, token, options = {}) {
+  const res = await fetch(`${API_URL}/api/agents${path}`, {
+    ...options,
+    headers: {
+      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(options.headers || {})
+    }
+  });
+  const data = await parseApiResponse(res);
+  if (!res.ok) throw new Error(data.message || 'Agent request failed.');
+  return data;
+}
+export async function registerInvitedAgent(payload) {
+  return agentRequest('/register-invited', null, { method: 'POST', body: JSON.stringify(payload) });
+}
+export async function createAgentInvitation(token, email = '') {
+  return agentRequest('/invitations', token, { method: 'POST', body: JSON.stringify({ email }) });
+}
+export async function getAgentApplications(token) {
+  return agentRequest('/applications', token);
+}
+export async function reviewAgentApplication(token, id, action, reason) {
+  return agentRequest(`/applications/${encodeURIComponent(id)}/review`, token, {
+    method: 'PATCH', body: JSON.stringify({ action, reason })
+  });
+}
