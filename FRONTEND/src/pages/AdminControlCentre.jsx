@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import {
   getSecurityUsers, updateSecurityUser, moderateSecurityListing,
   getSecurityAlerts, updateSecurityAlert, getAdminAuditLogs,
-  getAdminPromotions, featureAdminListing, getSecurityListings
+  getAdminPromotions, featureAdminListing, getSecurityListings,
+  createAgentInvitation, getAgentApplications, reviewAgentApplication
 } from '../api';
 import './AdminControlCentre.css';
 
@@ -23,6 +24,9 @@ export default function AdminControlCentre() {
   const [logs, setLogs] = useState([]);
   const [promotions, setPromotions] = useState([]);
   const [products, setProducts] = useState([]);
+  const [agents, setAgents] = useState([]);
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteLink, setInviteLink] = useState('');
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('all');
@@ -51,6 +55,9 @@ export default function AdminControlCentre() {
       } else if (tab === 'audit') {
         const data = await getAdminAuditLogs(authToken);
         setLogs(data.logs || []);
+      } else if (tab === 'agents') {
+        const data = await getAgentApplications(authToken);
+        setAgents(data.agents || []);
       }
     } catch (err) { setError(err.message || 'Could not load this section.'); }
     finally { setBusy(false); }
@@ -91,6 +98,24 @@ export default function AdminControlCentre() {
     run(() => featureAdminListing(token(), { productId: product._id, endsAt, reason }));
   };
 
+  const issueAgentInvitation = async () => {
+    setBusy(true); setError(''); setNotice(''); setInviteLink('');
+    try {
+      const data = await createAgentInvitation(token(), inviteEmail);
+      const link = window.location.origin + '/agent-register?token=' + encodeURIComponent(data.invitation.token);
+      setInviteLink(link);
+      setNotice('Private invitation created. It expires in 7 days and can be used once.');
+      setInviteEmail('');
+    } catch (err) { setError(err.message || 'Could not create invitation.'); }
+    finally { setBusy(false); }
+  };
+
+  const agentAction = (agent, action) => {
+    const reason = window.prompt(action === 'approve' ? 'Reason for approving this agent (at least 8 characters):' : 'Reason for rejecting this agent (at least 8 characters):');
+    if (!reason || reason.trim().length < 8) return;
+    run(() => reviewAgentApplication(token(), agent._id, action, reason));
+  };
+
   const alertAction = (alert, action) => {
     const reason = window.prompt('Add a short investigation note:');
     if (!reason || reason.trim().length < 4) return;
@@ -99,7 +124,7 @@ export default function AdminControlCentre() {
 
   const tabs = [
     ['users', 'Accounts'], ['content', 'Content'], ['promotions', 'Promotions'],
-    ['alerts', 'Security alerts'], ['audit', 'Audit history']
+    ['alerts', 'Security alerts'], ['agents', 'Agent approvals'], ['audit', 'Audit history']
   ];
 
   return (
@@ -133,6 +158,28 @@ export default function AdminControlCentre() {
           {!users.length && <tr><td colSpan="5" className="acc-empty">No matching accounts found.</td></tr>}
         </tbody></table></div>
         <p className="acc-note">Account enforcement blocks access without destroying order and transaction history. Administrator accounts are protected.</p>
+      </section>}
+
+      {tab === 'agents' && <section className="acc-panel">
+        <div className="acc-panel-head"><div><span className="acc-eyebrow">AGENT ACCESS CONTROL</span><h2>Agent invitations &amp; approvals</h2><p>Agents can apply only through a private invitation. Only an administrator can approve and activate an agent.</p></div></div>
+        <div className="acc-promo-callout">
+          <strong>Create a private agent invitation</strong>
+          <p>Optionally restrict the invitation to one email address. The link expires after seven days and can be used once.</p>
+          <div className="acc-filters">
+            <input type="email" value={inviteEmail} onChange={event => setInviteEmail(event.target.value)} placeholder="Applicant email (optional)" aria-label="Applicant email" />
+            <button type="button" onClick={issueAgentInvitation} disabled={busy}>Create invitation</button>
+          </div>
+          {inviteLink && <div className="acc-invite-link"><label>Share this private link with the applicant</label><input readOnly value={inviteLink} onFocus={event => event.target.select()} /><button type="button" onClick={() => navigator.clipboard?.writeText(inviteLink)}>Copy invitation link</button></div>}
+        </div>
+        <h3 className="acc-subheading">Applications awaiting administrator review</h3>
+        <div className="acc-list">
+          {agents.filter(agent => agent.agentStatus === 'pending').map(agent => <article className="acc-listing" key={agent._id}>
+            <div><strong>{agent.name}</strong><small>{agent.email} · {agent.phone}</small><small>Invited by {agent.agentInvitedBy?.name || 'OFM administrator/agent'} · Applied {dateTime(agent.createdAt)}</small><span className="acc-status inactive">Pending approval</span></div>
+            <div className="acc-actions"><button type="button" onClick={() => agentAction(agent, 'approve')} disabled={busy}>Approve &amp; activate</button><button type="button" className="acc-danger" onClick={() => agentAction(agent, 'reject')} disabled={busy}>Reject</button></div>
+          </article>)}
+          {!agents.some(agent => agent.agentStatus === 'pending') && <div className="acc-empty">No pending agent applications.</div>}
+        </div>
+        <p className="acc-note">Creating an invitation does not create an active account. Every applicant remains inactive until an administrator approves them.</p>
       </section>}
 
       {tab === 'content' && <section className="acc-panel">
