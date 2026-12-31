@@ -60,14 +60,17 @@ async function createFacility(req, res) {
       return res.status(400).json({ message: 'Complete the facility name, market, location, capacity and capacity unit.' });
     }
     let agent = null;
+    if (req.user.role === 'agent' && body.agentEmail) {
+      return res.status(403).json({ message: 'Agents can register a facility for themselves but cannot assign another account as facility agent.' });
+    }
     if (body.agentEmail) {
       if (typeof body.agentEmail !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.agentEmail.trim())) {
         return res.status(400).json({ message: 'Enter a valid facility agent email.' });
       }
       agent = await User.findOne({ email: body.agentEmail.trim().toLowerCase(), isActive: true });
       if (!agent) return res.status(404).json({ message: 'No active OFM account was found for that agent email.' });
-      if (agent.role === 'admin' || agent.role === 'transporter') {
-        return res.status(400).json({ message: 'Choose a buyer, farmer or marketeer account to assign as a facility agent.' });
+      if (agent.role !== 'agent' || agent.agentStatus !== 'approved') {
+        return res.status(400).json({ message: 'Only an approved OFM agent can be assigned to a storage facility.' });
       }
     }
     const facility = await StorageFacility.create({
