@@ -8,6 +8,7 @@ import {
   getPendingManagedAccounts, reviewManagedAccount
 } from '../api';
 import './AdminControlCentre.css';
+import AdminFacilitiesPanel from '../components/AdminFacilitiesPanel';
 
 const token = () => localStorage.getItem('fm_token');
 const currentUser = () => {
@@ -130,7 +131,7 @@ export default function AdminControlCentre() {
 
   const tabs = [
     ['users', 'Accounts'], ['content', 'Content'], ['promotions', 'Promotions'],
-    ['alerts', 'Security alerts'], ['agents', 'Agent approvals'], ['verification', 'Identity verification'], ['audit', 'Audit history']
+    ['alerts', 'Security alerts'], ['agents', 'Agent approvals'], ['verification', 'Identity verification'], ['storage', 'Storage facilities'], ['audit', 'Audit history']
   ];
 
   return (
@@ -207,6 +208,8 @@ export default function AdminControlCentre() {
           {!managedAccounts.some(account => account.verification?.status === 'pending') && <div className="acc-empty">No farmer or transporter accounts are awaiting verification.</div>}
         </div>
       </section>}
+
+      {tab === 'storage' && <AdminFacilitiesPanel />}
 
       {tab === 'content' && <section className="acc-panel">
         <div className="acc-panel-head"><div><span className="acc-eyebrow">MARKETPLACE INTEGRITY</span><h2>Listing moderation</h2><p>Hide unrelated, misleading or prohibited listings. Every decision requires a reason.</p></div></div>
