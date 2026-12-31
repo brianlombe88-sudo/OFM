@@ -77,6 +77,11 @@ const ownerSetupRateLimit = createRateLimiter({
   max: 3,
   message: 'Private account setup is temporarily locked. Please try again later.'
 });
+const agentRegistrationRateLimit = createRateLimiter({
+  windowMs: 60 * 60 * 1000,
+  max: 10,
+  message: 'Too many invited registration attempts. Please try again later.'
+});
 
 // Middleware
 app.use(securityHeaders);
@@ -101,6 +106,7 @@ app.use('/api/auth/register', registrationRateLimit);
 app.use('/api/auth/owner-setup', ownerSetupRateLimit);
 // Product photos are compressed in the browser and stored with the product.
 app.use(express.json({ limit: '8mb' }));
+app.use('/api/agents/register-invited', agentRegistrationRateLimit);
 
 // Monitor high-volume mutations across authenticated and public marketplace APIs.
 const { recordMutationActivity } = require('./services/securityMonitor');
@@ -133,6 +139,7 @@ app.get('/health', (req, res) => {
 });
 
 app.use('/api/auth', require('./routes/auth'));
+app.use('/api/agents', require('./routes/agents'));
 app.use('/api/products', require('./routes/products'));
 app.use('/api/market-prices', require('./routes/marketPrices'));
 app.use('/api/offers', require('./routes/offers'));
