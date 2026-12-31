@@ -193,4 +193,20 @@ const reviewManagedAccount = async (req, res) => {
   }
 };
 
-module.exports = { createInvitation, registerInvitedAgent, listPendingAgents, reviewAgent, listPendingVerification, reviewManagedAccount };
+
+const listMyRegistrations = async (req, res) => {
+  try {
+    if (!canManageInvitations(req.user) || req.user.role !== 'agent') {
+      return res.status(403).json({ message: 'Only an approved agent can view their registered accounts.' });
+    }
+    const accounts = await User.find({ accountCreatedBy: req.user._id })
+      .select('name email phone role isActive agentStatus verification.status createdAt')
+      .sort({ createdAt: -1 }).limit(100).lean();
+    res.json({ accounts });
+  } catch (error) {
+    console.error('Agent registration list failed:', error.message);
+    res.status(500).json({ message: 'Unable to load your registered accounts.' });
+  }
+};
+
+module.exports = { createInvitation, registerInvitedAgent, listPendingAgents, reviewAgent, listPendingVerification, reviewManagedAccount, listMyRegistrations };
