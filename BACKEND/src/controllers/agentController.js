@@ -31,7 +31,7 @@ const createInvitation = async (req, res) => {
       tokenHash, invitedEmail, invitedRole, invitedBy: req.user._id,
       expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
     });
-    await audit(req.user, 'agent_invitation_created', 'system', invitation._id, 'Created a single-use agent invitation.', { invitedEmail });
+    await audit(req.user, 'agent_invitation_created', 'system', invitation._id, 'Created a single-use participant registration invitation.', { invitedEmail });
     res.status(201).json({
       invitation: {
         token: rawToken,
