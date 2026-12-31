@@ -32,3 +32,35 @@ test('public registration controller and authentication routes load after buyer-
   assert.equal(typeof authController.register, 'function');
   assert.equal(typeof routes, 'function');
 });
+
+test('new invited farmers and transporters are blocked from role operations until verified', () => {
+  const { requireVerifiedAccount } = require('../src/middleware/auth');
+  const makeResponse = () => ({
+    statusCode: 200,
+    body: null,
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; }
+  });
+  let nextCalled = false;
+  const pendingResponse = makeResponse();
+  requireVerifiedAccount(
+    { user: { role: 'farmer', verification: { status: 'pending' } } },
+    pendingResponse,
+    () => { nextCalled = true; }
+  );
+  assert.equal(pendingResponse.statusCode, 403);
+  assert.equal(nextCalled, false);
+
+  const verifiedResponse = makeResponse();
+  requireVerifiedAccount(
+    { user: { role: 'transporter', verification: { status: 'verified' } } },
+    verifiedResponse,
+    () => { nextCalled = true; }
+  );
+  assert.equal(nextCalled, true);
+
+  const adminResponse = makeResponse();
+  nextCalled = false;
+  requireVerifiedAccount({ user: { role: 'admin' } }, adminResponse, () => { nextCalled = true; });
+  assert.equal(nextCalled, true);
+});
