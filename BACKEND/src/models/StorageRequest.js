@@ -24,7 +24,11 @@ const StorageRequestSchema = new mongoose.Schema({
   collectionReference: { type: String, trim: true, maxlength: 40, unique: true, sparse: true },
   buyerNote: { type: String, trim: true, maxlength: 500 },
   events: { type: [StorageEventSchema], default: [] },
-  capacityReserved: { type: Boolean, default: false }
+  capacityReserved: { type: Boolean, default: false },
+  paymentStatus: { type: String, enum: ['pending', 'confirmed'], default: 'pending', index: true },
+  paymentReference: { type: String, trim: true, maxlength: 120, default: '' },
+  paymentConfirmedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+  paymentConfirmedAt: { type: Date, default: null }
 }, { timestamps: true });
 
 StorageRequestSchema.index({ buyer: 1, createdAt: -1 });
