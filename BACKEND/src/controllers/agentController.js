@@ -80,6 +80,7 @@ const registerInvitedAgent = async (req, res) => {
       isActive: invitation.invitedRole !== 'agent',
       agentStatus: invitation.invitedRole === 'agent' ? 'pending' : 'not_applicable',
       agentInvitedBy: invitation.invitedRole === 'agent' ? invitation.invitedBy : null,
+      accountCreatedBy: invitation.invitedBy,
       verification: invitation.invitedRole === 'agent' ? undefined : { status: 'pending', submittedAt: new Date() }
     });
     await audit(
@@ -154,7 +155,7 @@ const listPendingVerification = async (req, res) => {
     const accounts = await User.find({
       role: { $in: ['farmer', 'transporter'] },
       'verification.status': { $in: ['pending', 'rejected'] }
-    }).select('-password').populate('agentInvitedBy', 'name email role').sort({ createdAt: -1 }).limit(100).lean();
+    }).select('-password').populate('accountCreatedBy', 'name email role').sort({ createdAt: -1 }).limit(100).lean();
     res.json({ accounts });
   } catch (error) {
     console.error('Verification queue could not be loaded:', error.message);
