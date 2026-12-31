@@ -28,7 +28,7 @@ label{display:block;font-weight:650;margin:18px 0 7px}input{width:100%;padding:1
 <h1>Create the test administrator</h1>
 <p>This creates an administrator in OFM's separate testing database. It does not change the live OFM account.</p>
 <form id="setup">
-<label for="password">New test password</label>
+<label for="setupKey">Private setup key</label>\n<input id="setupKey" type="password" autocomplete="off" required>\n<label for="password">New test password</label>
 <input id="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required>
 <label for="confirm">Confirm test password</label>
 <input id="confirm" type="password" minlength="12" maxlength="128" autocomplete="new-password" required>
@@ -41,17 +41,17 @@ label{display:block;font-weight:650;margin:18px 0 7px}input{width:100%;padding:1
 const token=location.hash.slice(1);
 history.replaceState(null,'',location.pathname);
 const form=document.getElementById('setup'),status=document.getElementById('status'),button=document.getElementById('submit');
-if(!token){form.innerHTML='<p>This private setup link is missing its access token. Please use the complete link supplied for this setup.</p>';}
+
 form.addEventListener('submit',async e=>{
  e.preventDefault();
- const password=document.getElementById('password').value;
+ const setupKey=document.getElementById('setupKey').value;\n const password=document.getElementById('password').value;
  const confirm=document.getElementById('confirm').value;
  if(password.length<12){status.textContent='Use at least 12 characters.';return;}
  if(password!==confirm){status.textContent='The passwords do not match.';return;}
- if(!token){status.textContent='The private setup token is missing.';return;}
+ if(!setupKey || setupKey.length<32){status.textContent='Enter the private setup key configured in the testing service.';return;}
  button.disabled=true;status.textContent='Creating your test administrator…';
  try{
-  const response=await fetch('/_test-admin/setup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({setupKey:token,password})});
+  const response=await fetch('/_test-admin/setup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({setupKey,password})});
   const data=await response.json();
   if(!response.ok)throw new Error(data.message||'Setup could not be completed.');
   status.textContent='Test administrator created. You can now sign in to the testing OFM service.';
