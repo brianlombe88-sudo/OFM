@@ -4,7 +4,8 @@ import {
   getSecurityUsers, updateSecurityUser, moderateSecurityListing,
   getSecurityAlerts, updateSecurityAlert, getAdminAuditLogs,
   getAdminPromotions, featureAdminListing, getSecurityListings,
-  createAgentInvitation, getAgentApplications, reviewAgentApplication
+  createAgentInvitation, getAgentApplications, reviewAgentApplication,
+  getPendingManagedAccounts, reviewManagedAccount
 } from '../api';
 import './AdminControlCentre.css';
 
@@ -25,6 +26,8 @@ export default function AdminControlCentre() {
   const [promotions, setPromotions] = useState([]);
   const [products, setProducts] = useState([]);
   const [agents, setAgents] = useState([]);
+  const [managedAccounts, setManagedAccounts] = useState([]);
+  const [inviteRole, setInviteRole] = useState('agent');
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteLink, setInviteLink] = useState('');
   const [search, setSearch] = useState('');
@@ -58,6 +61,9 @@ export default function AdminControlCentre() {
       } else if (tab === 'agents') {
         const data = await getAgentApplications(authToken);
         setAgents(data.agents || []);
+      } else if (tab === 'verification') {
+        const data = await getPendingManagedAccounts(authToken);
+        setManagedAccounts(data.accounts || []);
       }
     } catch (err) { setError(err.message || 'Could not load this section.'); }
     finally { setBusy(false); }
@@ -101,7 +107,7 @@ export default function AdminControlCentre() {
   const issueAgentInvitation = async () => {
     setBusy(true); setError(''); setNotice(''); setInviteLink('');
     try {
-      const data = await createAgentInvitation(token(), inviteEmail);
+      const data = await createAgentInvitation(token(), inviteEmail, inviteRole);
       const link = window.location.origin + '/agent-register?token=' + encodeURIComponent(data.invitation.token);
       setInviteLink(link);
       setNotice('Private invitation created. It expires in 7 days and can be used once.');
@@ -124,7 +130,7 @@ export default function AdminControlCentre() {
 
   const tabs = [
     ['users', 'Accounts'], ['content', 'Content'], ['promotions', 'Promotions'],
-    ['alerts', 'Security alerts'], ['agents', 'Agent approvals'], ['audit', 'Audit history']
+    ['alerts', 'Security alerts'], ['agents', 'Agent approvals'], ['verification', 'Identity verification'], ['audit', 'Audit history']
   ];
 
   return (
@@ -166,6 +172,7 @@ export default function AdminControlCentre() {
           <strong>Create a private agent invitation</strong>
           <p>Optionally restrict the invitation to one email address. The link expires after seven days and can be used once.</p>
           <div className="acc-filters">
+            <select value={inviteRole} onChange={event => setInviteRole(event.target.value)} aria-label="Invitation account type"><option value="agent">Agent</option><option value="farmer">Farmer</option><option value="transporter">Transporter</option></select>
             <input type="email" value={inviteEmail} onChange={event => setInviteEmail(event.target.value)} placeholder="Applicant email (optional)" aria-label="Applicant email" />
             <button type="button" onClick={issueAgentInvitation} disabled={busy}>Create invitation</button>
           </div>
@@ -180,6 +187,25 @@ export default function AdminControlCentre() {
           {!agents.some(agent => agent.agentStatus === 'pending') && <div className="acc-empty">No pending agent applications.</div>}
         </div>
         <p className="acc-note">Creating an invitation does not create an active account. Every applicant remains inactive until an administrator approves them.</p>
+      </section>}
+
+      {tab === 'verification' && <section className="acc-panel">
+        <div className="acc-panel-head"><div><span className="acc-eyebrow">IDENTITY &amp; ROLE CHECKS</span><h2>Farmer and transporter verification</h2><p>Review invited accounts and record a reason for every verification decision.</p></div></div>
+        <div className="acc-list">
+          {managedAccounts.filter(account => account.verification?.status === 'pending').map(account => <article className="acc-listing" key={account._id}>
+            <div><strong>{account.name}</strong><small>{account.role} · {account.email} · {account.phone}</small><small>Application received {dateTime(account.verification?.submittedAt || account.createdAt)}</small><span className="acc-status inactive">Pending verification</span></div>
+            <div className="acc-actions"><button type="button" onClick={() => run(() => {
+              const reason = window.prompt('Reason for verifying this account (at least 8 characters):');
+              if (!reason || reason.trim().length < 8) throw new Error('Verification cancelled: provide a reason of at least 8 characters.');
+              return reviewManagedAccount(token(), account._id, 'verify', reason);
+            })} disabled={busy}>Verify account</button><button type="button" className="acc-danger" onClick={() => run(() => {
+              const reason = window.prompt('Reason for rejecting verification (at least 8 characters):');
+              if (!reason || reason.trim().length < 8) throw new Error('Verification cancelled: provide a reason of at least 8 characters.');
+              return reviewManagedAccount(token(), account._id, 'reject', reason);
+            })} disabled={busy}>Reject</button></div>
+          </article>)}
+          {!managedAccounts.some(account => account.verification?.status === 'pending') && <div className="acc-empty">No farmer or transporter accounts are awaiting verification.</div>}
+        </div>
       </section>}
 
       {tab === 'content' && <section className="acc-panel">
