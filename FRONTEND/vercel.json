@@ -54,19 +54,6 @@
       "dest": "${OFM_BACKEND_URL}/api/$1",
       "env": [
         "OFM_BACKEND_URL"
-      ],
-      "transforms": [
-        {
-          "type": "request.headers",
-          "op": "set",
-          "target": {
-            "key": "x-ofm-gateway-key"
-          },
-          "args": "$OFM_GATEWAY_SECRET",
-          "env": [
-            "OFM_GATEWAY_SECRET"
-          ]
-        }
       ]
     },
     {
