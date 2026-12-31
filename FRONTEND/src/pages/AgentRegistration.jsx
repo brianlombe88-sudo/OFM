@@ -35,17 +35,17 @@ export default function AgentRegistration() {
       <aside className="auth-story">
         <div className="brand-mark !text-white"><span className="brand-symbol">OFM</span><span>Our Farm Market</span></div>
         <div>
-          <div className="hero-eyebrow">OFM agent programme</div>
-          <h1>Help strengthen the market network.</h1>
-          <p>Agent access is invitation-only. Every application is reviewed and activated by an OFM administrator.</p>
+          <div className="hero-eyebrow">OFM registration programme</div>
+          <h1>Join the OFM market network.</h1>
+          <p>Farmer, transporter and agent registration requires a private invitation. Required account checks are completed before full access is granted.</p>
         </div>
         <Link to="/login" className="font-semibold text-white underline underline-offset-4">Return to sign in</Link>
       </aside>
       <section className="auth-panel">
         <form className="auth-form" onSubmit={submit}>
           <p className="section-kicker">Private invitation</p>
-          <h2>Agent application</h2>
-          <p className="mb-6 text-sm leading-6 text-gray-600">Submit your details. You cannot sign in until an administrator approves your application.</p>
+          <h2>Account registration</h2>
+          <p className="mb-6 text-sm leading-6 text-gray-600">Submit your details using the private invitation provided by an OFM administrator or approved agent.</p>
           {error && <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
           {success && <p role="status" className="mb-4 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-900">{success}</p>}
           <label>Invitation token<input className="form-control" name="invitationToken" value={form.invitationToken} onChange={update} required autoComplete="off" /></label>
@@ -53,7 +53,7 @@ export default function AgentRegistration() {
           <label>Email<input className="form-control" name="email" type="email" value={form.email} onChange={update} required autoComplete="email" /></label>
           <label>Phone<input className="form-control" name="phone" type="tel" value={form.phone} onChange={update} required autoComplete="tel" /></label>
           <label>Create password<input className="form-control" name="password" type="password" value={form.password} onChange={update} required minLength="12" maxLength="128" autoComplete="new-password" /></label>
-          <button type="submit" className="btn-primary mt-2 w-full" disabled={busy || Boolean(success)}>{busy ? 'Submitting application…' : 'Submit agent application'}</button>
+          <button type="submit" className="btn-primary mt-2 w-full" disabled={busy || Boolean(success)}>{busy ? 'Submitting application…' : 'Submit registration'}</button>
           <p className="mt-5 text-center text-sm text-gray-600">Already approved? <Link to="/login" className="font-bold text-green-800">Sign in</Link></p>
         </form>
       </section>
