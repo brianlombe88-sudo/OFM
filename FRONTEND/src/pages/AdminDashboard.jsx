@@ -72,6 +72,9 @@ export default function AdminDashboard() {
           <button type="button" onClick={() => load(true)} disabled={refreshing}>
             <span aria-hidden="true">↻</span> {refreshing ? 'Updating…' : 'Refresh insights'}
           </button>
+          <button type="button" onClick={() => navigate('/admin-onboarding')}>
+            Manage account applications
+          </button>
         </div>
         <div className="intel-hero-mark" aria-hidden="true">OFM</div>
       </header>
