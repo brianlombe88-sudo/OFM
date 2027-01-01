@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   createManagedInvitation, getManagedApplications, reviewManagedApplication,
-  getManagedFacilities
+  getManagedFacilities, setFacilityStatus
 } from '../managedAccountsApi';
 
 const token = () => localStorage.getItem('fm_token');
