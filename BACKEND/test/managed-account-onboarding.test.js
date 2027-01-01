@@ -70,3 +70,31 @@ test('feature routes load and use the canonical auth middleware', () => {
   assert.equal(typeof require('../src/routes/delivery'), 'function');
   assert.equal(typeof require('../src/routes/storage'), 'function');
 });
+
+test('only administrators can approve agent or managed-account applications', async () => {
+  const { reviewApplication, createInvitation } = require('../src/controllers/managedAccountController');
+  const makeResponse = () => ({
+    statusCode: 200, body: null,
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; }
+  });
+  const agentReview = makeResponse();
+  await reviewApplication({
+    user: { role: 'marketeer', isFacilityAgent: true, isActive: true },
+    params: { id: '507f1f77bcf86cd799439011' },
+    body: { action: 'approve', reason: 'Attempted agent approval' }
+  }, agentReview);
+  assert.equal(agentReview.statusCode, 403);
+
+  const buyerInvite = makeResponse();
+  await createInvitation({ user: { role: 'buyer', isActive: true, isFacilityAgent: false }, body: { role: 'farmer' } }, buyerInvite);
+  assert.equal(buyerInvite.statusCode, 403);
+});
+
+test('storage workflow retains explicit payment confirmation fields', () => {
+  const StorageRequest = require('../src/models/StorageRequest');
+  assert.ok(StorageRequest.schema.path('paymentStatus'));
+  assert.ok(StorageRequest.schema.path('paymentReference'));
+  assert.ok(StorageRequest.schema.path('paymentConfirmedBy'));
+  assert.ok(StorageRequest.schema.path('paymentConfirmedAt'));
+});
