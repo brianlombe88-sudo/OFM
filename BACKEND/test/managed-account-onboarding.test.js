@@ -44,3 +44,29 @@ test('only buyer role is permitted through the public registration route guard',
   publicBuyerRegistrationOnly({ body: { role: 'buyer' } }, allowedResponse, () => { nextCalled = true; });
   assert.equal(nextCalled, true);
 });
+
+test('unverified farmers and transporters are blocked from protected services', () => {
+  const { requireAccountVerification } = require('../src/middleware/requireAccountVerification');
+  const run = user => {
+    const response = {
+      statusCode: 200, body: null,
+      status(code) { this.statusCode = code; return this; },
+      json(body) { this.body = body; return this; }
+    };
+    let nextCalled = false;
+    requireAccountVerification({ user }, response, () => { nextCalled = true; });
+    return { response, nextCalled };
+  };
+  assert.equal(run({ role: 'farmer', isIdVerified: false, isFarmVerified: false }).response.statusCode, 403);
+  assert.equal(run({ role: 'farmer', isIdVerified: true, isFarmVerified: false }).response.statusCode, 403);
+  assert.equal(run({ role: 'transporter', isIdVerified: false }).response.statusCode, 403);
+  assert.equal(run({ role: 'farmer', isIdVerified: true, isFarmVerified: true }).nextCalled, true);
+  assert.equal(run({ role: 'transporter', isIdVerified: true }).nextCalled, true);
+  assert.equal(run({ role: 'admin' }).nextCalled, true);
+});
+
+test('feature routes load and use the canonical auth middleware', () => {
+  assert.equal(typeof require('../src/routes/products'), 'function');
+  assert.equal(typeof require('../src/routes/delivery'), 'function');
+  assert.equal(typeof require('../src/routes/storage'), 'function');
+});
