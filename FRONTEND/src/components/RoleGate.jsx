@@ -10,7 +10,7 @@ const dashboardForRole = {
   admin: '/admin-dashboard'
 }
 
-export default function RoleGate({ allowedRoles, children }) {
+export default function RoleGate({ allowedRoles, requireFacilityAgent = false, children }) {
   const location = useLocation()
   const [attempt, setAttempt] = useState(0)
   const [status, setStatus] = useState({ type: 'loading' })
@@ -50,8 +50,10 @@ export default function RoleGate({ allowedRoles, children }) {
           id: verifiedUser._id || verifiedUser.id || cachedUser.id
         }))
         setStatus({
-          type: allowedRoles.includes(verifiedUser.role) ? 'allowed' : 'forbidden',
-          role: verifiedUser.role
+          type: allowedRoles.includes(verifiedUser.role) &&
+            (requireFacilityAgent ? verifiedUser.isFacilityAgent === true : verifiedUser.isFacilityAgent !== true) ? 'allowed' : 'forbidden',
+          role: verifiedUser.role,
+          isFacilityAgent: verifiedUser.isFacilityAgent === true
         })
       })
       .catch(() => {
@@ -73,7 +75,7 @@ export default function RoleGate({ allowedRoles, children }) {
   }
 
   if (status.type === 'forbidden') {
-    return <Navigate to={dashboardForRole[status.role] || '/'} replace />
+    return <Navigate to={status.isFacilityAgent ? '/agent-dashboard' : (dashboardForRole[status.role] || '/')} replace />
   }
 
   if (status.type === 'error') {
