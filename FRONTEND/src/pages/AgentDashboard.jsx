@@ -90,8 +90,8 @@ export default function AgentDashboard() {
           {item.status === 'requested' && <><button className="btn-primary" disabled={busy} onClick={() => goodsAction(item, 'approve')}>Approve</button><button className="btn-secondary" disabled={busy} onClick={() => goodsAction(item, 'reject')}>Reject</button></>}
           {item.status === 'approved' && <button className="btn-primary" disabled={busy} onClick={() => goodsAction(item, 'receive')}>Record goods received</button>}
           {item.status === 'received' && <button className="btn-primary" disabled={busy} onClick={() => goodsAction(item, 'store')}>Record goods stored</button>}
-          {item.status === 'stored' && <button className="btn-primary" disabled={busy} onClick={() => goodsAction(item, 'collect')}>Record goods dispatched / collected</button>}
-          {item.status === 'collected' && item.paymentStatus !== 'confirmed' && <button className="btn-primary" disabled={busy} onClick={() => goodsAction(item, 'confirm-payment')}>Confirm buyer payment</button>}
+          {item.status === 'stored' && item.paymentStatus !== 'confirmed' && <button className="btn-primary" disabled={busy} onClick={() => goodsAction(item, 'confirm-payment')}>Confirm buyer payment</button>}
+          {item.status === 'stored' && item.paymentStatus === 'confirmed' && <button className="btn-primary" disabled={busy} onClick={() => goodsAction(item, 'collect')}>Record goods dispatched / collected</button>}
         </div>
       </article>)}
       {!requests.length && <p className="text-sm text-gray-500">No storage requests are assigned to you yet.</p>}
