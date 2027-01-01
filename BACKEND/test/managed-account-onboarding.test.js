@@ -98,3 +98,20 @@ test('storage workflow retains explicit payment confirmation fields', () => {
   assert.ok(StorageRequest.schema.path('paymentConfirmedBy'));
   assert.ok(StorageRequest.schema.path('paymentConfirmedAt'));
 });
+
+test('legacy non-marketeer accounts with a facility flag do not gain agent privileges', async () => {
+  const { requireApprovedFacilityAgent } = require('../src/middleware/requireApprovedFacilityAgent');
+  const response = {
+    statusCode: 200, body: null,
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; }
+  };
+  let nextCalled = false;
+  await requireApprovedFacilityAgent(
+    { user: { _id: '507f1f77bcf86cd799439011', role: 'buyer', isFacilityAgent: true, isActive: true } },
+    response,
+    () => { nextCalled = true; }
+  );
+  assert.equal(response.statusCode, 403);
+  assert.equal(nextCalled, false);
+});
