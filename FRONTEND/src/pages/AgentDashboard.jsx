@@ -110,7 +110,7 @@ export default function AgentDashboard() {
     {tab === 'invitations' && <div className="space-y-4">
       <h2 className="text-xl font-bold">Invite a farmer or transporter</h2>
       <form className="grid gap-3 md:grid-cols-2" onSubmit={issueInvitation}>
-        <label className="text-sm font-medium">Account type<select className="form-control mt-1" value={role} onChange={e => setRole(e.target.value)}><option value="farmer">Farmer</option><option value="transporter">Transporter</option></select></label>
+        <label className="text-sm font-medium">Account type<select className="form-control mt-1" value={role} onChange={e => setRole(e.target.value)}><option value="farmer">Farmer</option><option value="transporter">Transporter</option><option value="agent">Facility agent</option></select></label>
         <label className="text-sm font-medium">Applicant email (optional)<input className="form-control mt-1" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="Restrict invitation to this email" /></label>
         <button className="btn-primary md:col-span-2" disabled={busy}>Create private invitation</button>
       </form>
