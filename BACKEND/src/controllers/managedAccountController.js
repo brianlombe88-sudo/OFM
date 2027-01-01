@@ -25,8 +25,7 @@ async function createInvitation(req, res) {
 
     const invitedRole = clean(req.body?.role, 20).toLowerCase();
     const invitedEmail = clean(req.body?.email, 254).toLowerCase() || null;
-    if (!['agent', 'farmer', 'transporter'].includes(invitedRole) ||
-        (!isAdmin && invitedRole === 'agent')) {
+    if (!['agent', 'farmer', 'transporter'].includes(invitedRole)) {
       return res.status(400).json({ message: 'This account type cannot be invited by this account.' });
     }
     if (invitedEmail && !emailPattern.test(invitedEmail)) {
