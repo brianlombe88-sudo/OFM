@@ -8,7 +8,7 @@ const {
 
 router.get('/facilities', listFacilities);
 router.get('/facilities/manage', auth, admin, listManagedFacilities);
-router.post('/facilities', auth, authorize(['admin', 'agent']), createFacility);
+router.post('/facilities', auth, admin, createFacility);
 router.patch('/facilities/:id', auth, admin, updateFacility);
 router.get('/facilities/mine', auth, facilityAgent, listMyFacilities);
 router.get('/requests', auth, listRequests);

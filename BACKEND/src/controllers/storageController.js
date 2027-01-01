@@ -5,7 +5,6 @@ const Order = require('../models/Order');
 const StorageFacility = require('../models/StorageFacility');
 const StorageRequest = require('../models/StorageRequest');
 const Notification = require('../models/Notification');
-const AdminAuditLog = require('../models/AdminAuditLog');
 const { canRequestStorage } = require('../services/storageState');
 
 const OPEN_STATUSES = ['requested', 'approved', 'received', 'stored'];
@@ -42,7 +41,7 @@ async function listManagedFacilities(req, res) {
 
 async function listMyFacilities(req, res) {
   try {
-    const facilities = await StorageFacility.find({ agents: req.user._id })
+    const facilities = await StorageFacility.find({ agents: req.user._id, status: 'active' })
       .select('-createdBy')
       .sort({ marketName: 1 });
     res.json({ facilities });
@@ -60,17 +59,14 @@ async function createFacility(req, res) {
       return res.status(400).json({ message: 'Complete the facility name, market, location, capacity and capacity unit.' });
     }
     let agent = null;
-    if (req.user.role === 'agent' && body.agentEmail) {
-      return res.status(403).json({ message: 'Agents can register a facility for themselves but cannot assign another account as facility agent.' });
-    }
     if (body.agentEmail) {
       if (typeof body.agentEmail !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.agentEmail.trim())) {
         return res.status(400).json({ message: 'Enter a valid facility agent email.' });
       }
       agent = await User.findOne({ email: body.agentEmail.trim().toLowerCase(), isActive: true });
       if (!agent) return res.status(404).json({ message: 'No active OFM account was found for that agent email.' });
-      if (agent.role !== 'agent' || agent.agentStatus !== 'approved') {
-        return res.status(400).json({ message: 'Only an approved OFM agent can be assigned to a storage facility.' });
+      if (agent.role === 'admin' || agent.role === 'transporter') {
+        return res.status(400).json({ message: 'Choose a buyer, farmer or marketeer account to assign as a facility agent.' });
       }
     }
     const facility = await StorageFacility.create({
@@ -81,23 +77,14 @@ async function createFacility(req, res) {
       },
       contactPhone: String(body.contactPhone || '').trim(),
       capacity: Number(body.capacity), capacityUnit: body.capacityUnit.trim(),
-      agents: req.user.role === 'agent' ? [req.user._id] : agent ? [agent._id] : [], createdBy: req.user._id, status: req.user.role === 'admin' ? 'active' : 'pending'
+      agents: agent ? [agent._id] : [], createdBy: req.user._id, status: 'pending'
     });
     if (agent) {
       agent.isFacilityAgent = true;
       await agent.save();
     }
-    if (req.user.role === 'agent' && !req.user.isFacilityAgent) {
-      await User.updateOne({ _id: req.user._id }, { $set: { isFacilityAgent: true } });
-    }
-    await AdminAuditLog.create({
-      actor: req.user._id, action: req.user.role === 'admin' ? 'storage_facility_created_by_admin' : 'storage_facility_submitted_by_agent',
-      targetType: 'system', targetId: facility._id,
-      reason: req.user.role === 'admin' ? 'Administrator registered a storage facility.' : 'Approved agent submitted a storage facility for review.',
-      metadata: { entityType: 'storage_facility', status: facility.status, marketName: facility.marketName }
-    });
     const populated = await StorageFacility.findById(facility._id).populate('agents', 'name email phone role');
-    res.status(201).json({ facility: populated, message: req.user.role === 'admin' ? 'Facility registered and activated by the administrator.' : 'Facility submitted for administrator approval. It will become active after the site and its capacity are verified.' });
+    res.status(201).json({ facility: populated, message: 'Facility registered as pending. Activate it after verifying the site and its capacity.' });
   } catch (error) {
     if (error.name === 'ValidationError') return res.status(400).json({ message: 'Facility details are invalid.' });
     res.status(500).json({ message: 'Unable to register facility.' });
@@ -110,16 +97,10 @@ async function updateFacility(req, res) {
     const body = req.body || {};
     const allowed = ['pending', 'active', 'suspended'];
     if (!allowed.includes(body.status)) return res.status(400).json({ message: 'Choose pending, active or suspended.' });
-    const reason = typeof body.reason === 'string' ? body.reason.trim().slice(0, 1000) : '';
-    if (reason.length < 4) return res.status(400).json({ message: 'Provide a reason of at least 4 characters.' });
     const facility = await StorageFacility.findByIdAndUpdate(
       req.params.id, { $set: { status: body.status } }, { new: true, runValidators: true }
     ).populate('agents', 'name email phone role');
     if (!facility) return res.status(404).json({ message: 'Facility not found.' });
-    await AdminAuditLog.create({
-      actor: req.user._id, action: 'storage_facility_status_changed', targetType: 'system', targetId: facility._id,
-      reason, metadata: { entityType: 'storage_facility', status: body.status }
-    });
     res.json({ facility, message: `Facility status changed to ${body.status}.` });
   } catch (error) {
     res.status(500).json({ message: 'Unable to update facility.' });
@@ -216,31 +197,12 @@ async function updateRequest(req, res) {
       request.status = 'received';
     } else if (action === 'store' && (isAgent || isAdmin) && request.status === 'received') {
       request.status = 'stored';
-    } else if (action === 'confirm_payment' && (isAgent || isAdmin) && request.status === 'stored' && request.paymentStatus !== 'confirmed') {
-      const paymentReference = note.trim();
-      if (paymentReference.length < 4) return res.status(400).json({ message: 'Enter the verified payment receipt or transaction reference (at least 4 characters).' });
-      request.paymentStatus = 'confirmed';
-      request.paymentReference = paymentReference.slice(0, 120);
-      request.paymentConfirmedBy = req.user._id;
-      request.paymentConfirmedAt = new Date();
-      request.events.push({ status: 'payment_confirmed', note: 'Payment manually checked and confirmed. Reference: ' + paymentReference.slice(0, 120), actor: req.user._id, at: new Date() });
-      await request.save();
-      await AdminAuditLog.create({
-        actor: req.user._id, action: 'storage_payment_confirmed', targetType: 'system', targetId: request._id,
-        reason: 'Facility agent or administrator manually confirmed buyer payment.',
-        metadata: { entityType: 'storage_request', paymentReference: request.paymentReference, facilityId: String(facility._id) }
-      });
-      await notify(request.buyer, request, 'Payment confirmed', 'The facility agent has recorded confirmation of your payment.');
-      await notify(request.seller, request, 'Payment confirmed', 'The facility agent has recorded confirmation of the buyer payment.');
-      return res.json({ request, message: 'Buyer payment confirmation recorded.' });
-    } else if (action === 'collect' && (isAgent || isAdmin) && request.status === 'stored' && request.paymentStatus === 'confirmed') {
+    } else if (action === 'collect' && (isAgent || isAdmin) && request.status === 'stored') {
       request.status = 'collected';
       if (request.capacityReserved) {
         await StorageFacility.updateOne({ _id: facility._id }, { $inc: { reservedCapacity: -request.quantity } });
         request.capacityReserved = false;
       }
-    } else if (action === 'collect' && (isAgent || isAdmin) && request.status === 'stored' && request.paymentStatus !== 'confirmed') {
-      return res.status(409).json({ message: 'Confirm the buyer payment before releasing the stored goods.' });
     } else {
       return res.status(400).json({ message: 'This action is not available for the current request status or account.' });
     }

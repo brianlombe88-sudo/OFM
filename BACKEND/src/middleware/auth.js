@@ -55,18 +55,4 @@ const admin = (req, res, next) => {
   next();
 };
 
-
-const requireVerifiedAccount = (req, res, next) => {
-  const role = req.user?.role;
-  const status = req.user?.verification?.status || 'not_submitted';
-  if (['farmer', 'transporter'].includes(role) && ['pending', 'rejected'].includes(status)) {
-    return res.status(403).json({
-      message: status === 'rejected'
-        ? 'Your identity or role verification was not approved. Contact OFM administration.'
-        : 'Your account is awaiting administrator identity and role verification.'
-    });
-  }
-  next();
-};
-
-module.exports = { auth, authorize, admin, facilityAgent, requireVerifiedAccount };
+module.exports = { auth, authorize, admin, facilityAgent };

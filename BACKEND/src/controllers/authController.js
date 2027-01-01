@@ -6,7 +6,7 @@ const { SUPPORTED_CURRENCIES, DEFAULT_CURRENCY } = require('../constants/currenc
 const { getJwtSecret } = require('../services/jwtSecret');
 const { recordFailedLogin, recordSuccessfulLogin } = require('../services/securityMonitor');
 
-const validRoles = ['buyer'];
+const validRoles = ['buyer', 'farmer', 'marketeer', 'transporter'];
 const profileFields = new Set(['name', 'phone', 'location', 'bio', 'profilePhoto', 'defaultCurrency']);
 const profileLocationFields = new Set(['province', 'district', 'town', 'address']);
 
@@ -124,9 +124,6 @@ const login = async (req, res) => {
       return res.status(401).json({ message: 'Invalid credentials' });
     }
     
-    if (user.role === 'agent' && user.agentStatus !== 'approved') {
-      return res.status(403).json({ message: user.agentStatus === 'rejected' ? 'Agent application was not approved. Contact the administrator.' : 'Agent account is awaiting administrator approval.' });
-    }
     if (!user.isActive) return res.status(401).json({ message: 'Account deactivated' });
     await recordSuccessfulLogin(req, user);
     

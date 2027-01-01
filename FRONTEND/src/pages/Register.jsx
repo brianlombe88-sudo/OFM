@@ -4,7 +4,12 @@ import { register } from '../api'
 import CurrencySelect from '../components/CurrencySelect'
 import { DEFAULT_SELLER_CURRENCY } from '../utils/currency'
 
-const roleOptions = [{ value: 'buyer', label: 'Buyer' }]
+const roleOptions = [
+  { value: 'buyer', label: 'Buyer' },
+  { value: 'farmer', label: 'Farmer' },
+  { value: 'marketeer', label: 'Marketeer' },
+  { value: 'transporter', label: 'Transporter' }
+]
 
 const dashboardForRole = {
   buyer: '/buyer-dashboard',
@@ -16,14 +21,14 @@ const dashboardForRole = {
 export default function Register() {
   const [searchParams] = useSearchParams()
   const requestedRole = searchParams.get('role')
-  const initialRole = 'buyer'
+  const initialRole = ['farmer', 'marketeer'].includes(requestedRole) ? requestedRole : 'buyer'
   const [form, setForm] = useState({
     name: '', email: '', phone: '', password: '', role: initialRole, defaultCurrency: DEFAULT_SELLER_CURRENCY
   })
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const navigate = useNavigate()
-  const isSeller = false
+  const isSeller = ['farmer', 'marketeer'].includes(form.role)
 
   function update(event) {
     setForm(current => ({ ...current, [event.target.name]: event.target.value }))
@@ -54,7 +59,7 @@ export default function Register() {
         <div>
           <div className="hero-eyebrow">Good trade grows together</div>
           <h1>Make room for a better harvest.</h1>
-          <p>Join OFM as a buyer and connect directly with farmers and market sellers.</p>
+          <p>Join buyers, farmers, marketeers and transporters building more direct connections around fresh produce.</p>
         </div>
         <span className="text-sm text-green-100">Browse public listings before you join.</span>
       </aside>
@@ -62,7 +67,7 @@ export default function Register() {
         <form className="auth-form" onSubmit={submit}>
           <p className="section-kicker">Create your account</p>
           <h2>Join the market</h2>
-          <p className="mb-6 text-sm leading-6 text-gray-600">Create your buyer account to get started. Farmer and transporter accounts are created through OFM's approved registration process.</p>
+          <p className="mb-6 text-sm leading-6 text-gray-600">Tell us a little about yourself to get started.</p>
           {error && <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
           <label>Name<input className="form-control" name="name" value={form.name} onChange={update} required autoComplete="name" /></label>
           <label>Email<input className="form-control" name="email" type="email" value={form.email} onChange={update} required autoComplete="email" /></label>
