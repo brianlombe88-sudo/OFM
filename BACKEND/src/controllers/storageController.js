@@ -4,6 +4,7 @@ const User = require('../models/User');
 const Order = require('../models/Order');
 const StorageFacility = require('../models/StorageFacility');
 const StorageRequest = require('../models/StorageRequest');
+const { isApprovedFacilityAgent } = require('../middleware/requireApprovedFacilityAgent');
 const Notification = require('../models/Notification');
 const { canRequestStorage } = require('../services/storageState');
 
@@ -54,7 +55,7 @@ async function createFacility(req, res) {
   try {
     const body = req.body || {};
     const isAdmin = req.user?.role === 'admin';
-    const isApprovedAgent = req.user?.role === 'marketeer' && req.user?.isFacilityAgent === true && req.user?.isActive === true;
+    const isApprovedAgent = await isApprovedFacilityAgent(req.user);
     if (!isAdmin && !isApprovedAgent) {
       return res.status(403).json({ message: 'An administrator or approved facility agent must register a facility.' });
     }
@@ -123,7 +124,7 @@ async function updateFacility(req, res) {
 async function listRequests(req, res) {
   try {
     let filter = {};
-    if (req.user.role === 'marketeer' && req.user.isFacilityAgent) {
+    if (await isApprovedFacilityAgent(req.user)) {
       const facilities = await StorageFacility.find({ agents: req.user._id }).select('_id');
       filter = { $or: [{ facility: { $in: facilities.map(item => item._id) } }, { buyer: req.user._id }, { seller: req.user._id }] };
     } else if (req.user.role === 'buyer') filter = { buyer: req.user._id };
@@ -190,7 +191,7 @@ async function updateRequest(req, res) {
     const isBuyer = request.buyer.equals(req.user._id);
     const isAdmin = req.user.role === 'admin';
     const facility = await StorageFacility.findById(request.facility);
-    const isAgent = req.user.role === 'marketeer' && Boolean(req.user.isFacilityAgent) && facility?.agents.some(id => id.equals(req.user._id));
+    const isAgent = (await isApprovedFacilityAgent(req.user)) && facility?.agents.some(id => id.equals(req.user._id));
     if (!isBuyer && !isAdmin && !isAgent) return res.status(403).json({ message: 'You are not assigned to this storage request.' });
 
     if (action === 'cancel' && isBuyer && request.status === 'requested') {
