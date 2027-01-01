@@ -41,34 +41,42 @@ async function listManagedFacilities(req, res) {
 
 async function listMyFacilities(req, res) {
   try {
-    const facilities = await StorageFacility.find({ agents: req.user._id, status: 'active' })
-      .select('-createdBy')
-      .sort({ marketName: 1 });
+    const facilities = await StorageFacility.find({
+      $or: [{ agents: req.user._id }, { createdBy: req.user._id }]
+    }).sort({ marketName: 1 });
     res.json({ facilities });
   } catch (error) {
-    res.status(500).json({ message: 'Unable to load your assigned facilities.' });
+    res.status(500).json({ message: 'Unable to load your facility records.' });
   }
 }
 
 async function createFacility(req, res) {
   try {
     const body = req.body || {};
+    const isAdmin = req.user?.role === 'admin';
+    const isApprovedAgent = req.user?.isFacilityAgent === true && req.user?.isActive === true;
+    if (!isAdmin && !isApprovedAgent) {
+      return res.status(403).json({ message: 'An administrator or approved facility agent must register a facility.' });
+    }
     const required = ['name', 'marketName', 'province', 'district', 'town', 'address', 'capacityUnit'];
     if (required.some(key => typeof body[key] !== 'string' || !body[key].trim()) ||
         !Number.isFinite(Number(body.capacity)) || Number(body.capacity) <= 0) {
       return res.status(400).json({ message: 'Complete the facility name, market, location, capacity and capacity unit.' });
     }
-    let agent = null;
+
+    let assignedAgent = null;
     if (body.agentEmail) {
-      if (typeof body.agentEmail !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.agentEmail.trim())) {
+      if (!isAdmin) return res.status(403).json({ message: 'Only an administrator can assign another facility agent.' });
+      if (typeof body.agentEmail !== 'string' || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(body.agentEmail.trim())) {
         return res.status(400).json({ message: 'Enter a valid facility agent email.' });
       }
-      agent = await User.findOne({ email: body.agentEmail.trim().toLowerCase(), isActive: true });
-      if (!agent) return res.status(404).json({ message: 'No active OFM account was found for that agent email.' });
-      if (agent.role === 'admin' || agent.role === 'transporter') {
-        return res.status(400).json({ message: 'Choose a buyer, farmer or marketeer account to assign as a facility agent.' });
-      }
+      assignedAgent = await User.findOne({
+        email: body.agentEmail.trim().toLowerCase(), role: 'marketeer',
+        isFacilityAgent: true, isActive: true
+      });
+      if (!assignedAgent) return res.status(404).json({ message: 'No active, approved facility agent was found for that email.' });
     }
+
     const facility = await StorageFacility.create({
       name: body.name.trim(), marketName: body.marketName.trim(),
       location: {
@@ -77,16 +85,21 @@ async function createFacility(req, res) {
       },
       contactPhone: String(body.contactPhone || '').trim(),
       capacity: Number(body.capacity), capacityUnit: body.capacityUnit.trim(),
-      agents: agent ? [agent._id] : [], createdBy: req.user._id, status: 'pending'
+      agents: assignedAgent ? [assignedAgent._id] : (isApprovedAgent ? [req.user._id] : []),
+      createdBy: req.user._id,
+      // Admin-created facilities can activate immediately. Agent submissions await admin review.
+      status: isAdmin ? 'active' : 'pending'
     });
-    if (agent) {
-      agent.isFacilityAgent = true;
-      await agent.save();
-    }
     const populated = await StorageFacility.findById(facility._id).populate('agents', 'name email phone role');
-    res.status(201).json({ facility: populated, message: 'Facility registered as pending. Activate it after verifying the site and its capacity.' });
+    res.status(201).json({
+      facility: populated,
+      message: isAdmin
+        ? 'Facility registered and activated by an administrator.'
+        : 'Facility submitted for administrator approval. It will not accept storage requests until approved.'
+    });
   } catch (error) {
     if (error.name === 'ValidationError') return res.status(400).json({ message: 'Facility details are invalid.' });
+    console.error('Facility registration failed:', error.message);
     res.status(500).json({ message: 'Unable to register facility.' });
   }
 }
