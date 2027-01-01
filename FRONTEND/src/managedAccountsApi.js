@@ -28,6 +28,8 @@ export const getMyManagedInvitations = token =>
   request('/api/auth/managed/invitations/mine', { token });
 export const getMyFacilities = token =>
   request('/api/storage/facilities/mine', { token });
+export const getManagedFacilities = token =>
+  request('/api/storage/facilities/manage', { token });
 export const submitFacility = (token, facility) =>
   request('/api/storage/facilities', { token, method: 'POST', body: facility });
 export const getStorageRequests = token =>
