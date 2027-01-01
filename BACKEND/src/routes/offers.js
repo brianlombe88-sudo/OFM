@@ -1,8 +1,9 @@
 const express = require('express');
 const router = express.Router();
 const { auth } = require('../middleware/auth');
+const { requireAccountVerification } = require('../middleware/requireAccountVerification');
 const { listOffers, createOffer, respondToOffer } = require('../controllers/offerController');
-router.use(auth);
+router.use(auth, requireAccountVerification);
 router.get('/', listOffers);
 router.post('/', createOffer);
 router.patch('/:id/respond', respondToOffer);
