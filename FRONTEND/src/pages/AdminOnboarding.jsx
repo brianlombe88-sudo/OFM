@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  createManagedInvitation, getManagedApplications, reviewManagedApplication,
-  getManagedFacilities, setFacilityStatus, submitFacility
+  createManagedInvitation, getManagedApplications, getMyManagedInvitations,
+  reviewManagedApplication, getManagedFacilities, setFacilityStatus, submitFacility
 } from '../managedAccountsApi';
 
 const token = () => localStorage.getItem('fm_token');
@@ -16,6 +16,7 @@ const accountTypes = [
 export default function AdminOnboarding() {
   const [tab, setTab] = useState('overview');
   const [applications, setApplications] = useState([]);
+  const [invitations, setInvitations] = useState([]);
   const [facilities, setFacilities] = useState([]);
   const [role, setRole] = useState('agent');
   const [email, setEmail] = useState('');
@@ -28,8 +29,9 @@ export default function AdminOnboarding() {
 
   const refresh = useCallback(async () => {
     const authToken = token();
-    const [apps, sites] = await Promise.all([getManagedApplications(authToken), getManagedFacilities(authToken)]);
+    const [apps, issued, sites] = await Promise.all([getManagedApplications(authToken), getMyManagedInvitations(authToken), getManagedFacilities(authToken)]);
     setApplications(apps.applications || []);
+    setInvitations(issued.invitations || []);
     setFacilities(sites.facilities || []);
   }, []);
 
@@ -55,8 +57,13 @@ export default function AdminOnboarding() {
   }
 
   async function review(application, action) {
+    const checks = {
+      farmer: 'Confirm that you have checked the applicant’s original identity document and evidence that they operate the stated farm.',
+      transporter: 'Confirm that you have checked the applicant’s original identity document and transport/vehicle details.',
+      agent: 'Confirm that you have checked the applicant’s original identity document and suitability for facility-agent duties.'
+    };
     const confirmation = action === 'approve'
-      ? 'Confirm that you have checked this applicant’s identity and the required role-specific details before activating the account.'
+      ? (checks[application.requestedRole] || 'Confirm that you have checked this applicant’s identity and eligibility.')
       : 'Confirm that you want to reject this application.';
     if (!window.confirm(confirmation)) return;
     const reason = window.prompt('Record the reason for this decision (at least 8 characters):');
@@ -142,6 +149,7 @@ export default function AdminOnboarding() {
         <div className="flex flex-wrap justify-between gap-2"><strong>{app.user?.name || 'Applicant'}</strong><span className="text-xs font-bold uppercase">{app.requestedRole}</span></div>
         <p className="text-sm text-gray-600">{app.user?.email} · {app.user?.phone}</p>
         <p className="text-sm">Invited by: {app.invitedBy?.name || '—'} · Submitted: {new Date(app.createdAt).toLocaleString()}</p>
+        <p className="mt-2 rounded-lg bg-amber-50 p-2 text-sm text-amber-900">Before approval, inspect the original identity document and the relevant farm, vehicle or agent-eligibility evidence outside OFM. Record what you checked in the decision reason.</p>
         <div className="mt-3 flex flex-wrap gap-2"><button type="button" className="btn-primary" disabled={busy} onClick={() => review(app, 'approve')}>Approve &amp; activate</button><button type="button" className="btn-secondary" disabled={busy} onClick={() => review(app, 'reject')}>Reject</button></div>
       </article>)}
       {!applications.length && <div className="rounded-xl border border-dashed p-6 text-center"><strong>No pending applications</strong><p className="mt-2 text-sm text-gray-600">First create a farmer, transporter or agent invitation. Once that person completes registration, their application will appear here for your decision.</p><button type="button" className="btn-primary mt-4" onClick={() => setTab('invitations')}>Create an invitation</button></div>}
@@ -157,6 +165,18 @@ export default function AdminOnboarding() {
         <div className="flex items-end"><button type="submit" className="btn-primary w-full" disabled={busy}>Create {role} registration link</button></div>
       </form>
       {inviteLink && <div className="rounded-xl border p-4"><strong>Private registration link created</strong><p className="mt-1 text-sm text-gray-600">Send this link only to the intended applicant. It can be used once and expires in seven days.</p><input className="form-control mt-3" readOnly value={inviteLink} onFocus={e => e.target.select()} /><button type="button" className="btn-secondary mt-2" onClick={() => navigator.clipboard?.writeText(inviteLink)}>Copy registration link</button></div>}
+      <section className="rounded-xl border p-4">
+        <h3 className="font-bold">Invitations you have issued</h3>
+        <p className="mt-1 text-sm text-gray-600">Invitation history is shown here. For security, the original private token is not stored or displayed again.</p>
+        <div className="mt-3 space-y-2">
+          {invitations.map(item => {
+            const expired = new Date(item.expiresAt) <= new Date();
+            const status = item.consumedAt ? 'Used' : expired ? 'Expired' : 'Unused';
+            return <article key={item._id} className="rounded-lg border p-3"><div className="flex flex-wrap justify-between gap-2"><strong className="capitalize">{item.invitedRole}</strong><span className="text-sm font-semibold">{status}</span></div><p className="text-sm text-gray-600">{item.invitedEmail || 'Any email'} · Expires {new Date(item.expiresAt).toLocaleString()}</p></article>;
+          })}
+          {!invitations.length && <p className="text-sm text-gray-500">No invitations issued yet.</p>}
+        </div>
+      </section>
     </div>}
 
     {tab === 'facilities' && <div className="space-y-5">
