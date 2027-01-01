@@ -4,12 +4,7 @@ import { register } from '../api'
 import CurrencySelect from '../components/CurrencySelect'
 import { DEFAULT_SELLER_CURRENCY } from '../utils/currency'
 
-const roleOptions = [
-  { value: 'buyer', label: 'Buyer' },
-  { value: 'farmer', label: 'Farmer' },
-  { value: 'marketeer', label: 'Marketeer' },
-  { value: 'transporter', label: 'Transporter' }
-]
+const roleOptions = [{ value: 'buyer', label: 'Buyer' }]
 
 const dashboardForRole = {
   buyer: '/buyer-dashboard',
@@ -20,15 +15,14 @@ const dashboardForRole = {
 
 export default function Register() {
   const [searchParams] = useSearchParams()
-  const requestedRole = searchParams.get('role')
-  const initialRole = ['farmer', 'marketeer'].includes(requestedRole) ? requestedRole : 'buyer'
+  const initialRole = 'buyer'
   const [form, setForm] = useState({
     name: '', email: '', phone: '', password: '', role: initialRole, defaultCurrency: DEFAULT_SELLER_CURRENCY
   })
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const navigate = useNavigate()
-  const isSeller = ['farmer', 'marketeer'].includes(form.role)
+  const isSeller = false
 
   function update(event) {
     setForm(current => ({ ...current, [event.target.name]: event.target.value }))
@@ -67,7 +61,7 @@ export default function Register() {
         <form className="auth-form" onSubmit={submit}>
           <p className="section-kicker">Create your account</p>
           <h2>Join the market</h2>
-          <p className="mb-6 text-sm leading-6 text-gray-600">Tell us a little about yourself to get started.</p>
+          <p className="mb-6 text-sm leading-6 text-gray-600">Create your buyer account. Farmer, transporter and facility-agent accounts require a private OFM invitation and administrator approval.</p>
           {error && <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
           <label>Name<input className="form-control" name="name" value={form.name} onChange={update} required autoComplete="name" /></label>
           <label>Email<input className="form-control" name="email" type="email" value={form.email} onChange={update} required autoComplete="email" /></label>
