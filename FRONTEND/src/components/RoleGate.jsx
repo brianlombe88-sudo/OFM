@@ -49,11 +49,12 @@ export default function RoleGate({ allowedRoles, requireFacilityAgent = false, c
           ...verifiedUser,
           id: verifiedUser._id || verifiedUser.id || cachedUser.id
         }))
+        const isApprovedFacilityAgent = verifiedUser.role === 'marketeer' && verifiedUser.isFacilityAgent === true
         setStatus({
           type: allowedRoles.includes(verifiedUser.role) &&
-            (requireFacilityAgent ? verifiedUser.isFacilityAgent === true : verifiedUser.isFacilityAgent !== true) ? 'allowed' : 'forbidden',
+            (requireFacilityAgent ? isApprovedFacilityAgent : !isApprovedFacilityAgent) ? 'allowed' : 'forbidden',
           role: verifiedUser.role,
-          isFacilityAgent: verifiedUser.isFacilityAgent === true
+          isFacilityAgent: isApprovedFacilityAgent
         })
       })
       .catch(() => {
