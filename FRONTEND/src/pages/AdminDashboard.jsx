@@ -62,13 +62,13 @@ export default function AdminDashboard() {
     <main className="dashboard-shell admin-workspace intelligence-workspace">
       <header className="intel-hero">
         <div className="intel-hero-copy">
-          <span className="intel-eyebrow">OFM · PRIVATE ADMINISTRATION</span>
-          <h1>Intelligence<br /><em>at a glance.</em></h1>
-          <p>A clearer view of marketplace activity, demand and supply across your network.</p>
+          <span className="intel-eyebrow">OFM · EXECUTIVE COMMAND</span>
+          <h1>Your marketplace.<br /><em>Under command.</em></h1>
+          <p>One control room for the people, products, movement and decisions powering the OFM network.</p>
         </div>
         <div className="intel-hero-meta">
-          <span className="intel-live-dot" /> DATABASE CONNECTED
-          <small>Reporting window · Last 30 days</small>
+          <span className="intel-live-dot" /> PLATFORM OVERVIEW
+          <small>Live operational snapshot · 30-day intelligence</small>
           <button type="button" onClick={() => load(true)} disabled={refreshing}>
             <span aria-hidden="true">↻</span> {refreshing ? 'Updating…' : 'Refresh insights'}
           </button>
@@ -80,6 +80,24 @@ export default function AdminDashboard() {
       </header>
 
       {error && <div role="alert" className="intel-alert">{error}</div>}
+
+      <section className="intel-command-grid" aria-label="Administration shortcuts">
+        <button type="button" className="intel-command-card intel-command-primary" onClick={() => navigate('/admin-onboarding')}>
+          <span className="intel-command-icon" aria-hidden="true">✳</span>
+          <span className="intel-command-copy"><small>PEOPLE & FACILITIES</small><strong>Onboarding desk</strong><em>Invitations, applications, approvals and storage facilities.</em></span>
+          <span className="intel-command-arrow" aria-hidden="true">↗</span>
+        </button>
+        <button type="button" className="intel-command-card" onClick={() => navigate('/admin-control')}>
+          <span className="intel-command-icon" aria-hidden="true">⌘</span>
+          <span className="intel-command-copy"><small>PLATFORM GOVERNANCE</small><strong>Control & security</strong><em>Accounts, listing moderation, alerts and audit history.</em></span>
+          <span className="intel-command-arrow" aria-hidden="true">↗</span>
+        </button>
+        <button type="button" className="intel-command-card" onClick={() => navigate('/storage')}>
+          <span className="intel-command-icon" aria-hidden="true">⌂</span>
+          <span className="intel-command-copy"><small>MARKET INFRASTRUCTURE</small><strong>Storage network</strong><em>Explore the storage facilities connected to OFM.</em></span>
+          <span className="intel-command-arrow" aria-hidden="true">↗</span>
+        </button>
+      </section>
 
       <section className="intel-section intel-overview">
         <div className="intel-section-heading">
