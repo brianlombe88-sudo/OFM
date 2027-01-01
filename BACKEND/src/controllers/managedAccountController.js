@@ -9,9 +9,9 @@ const { isApprovedFacilityAgent } = require('../middleware/requireApprovedFacili
 const clean = (value, max = 160) => typeof value === 'string' ? value.trim().slice(0, max) : '';
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-async function audit(actor, action, targetId, reason, metadata = {}) {
+async function audit(actor, action, targetId, reason, metadata = {}, targetType = 'user') {
   await AdminAuditLog.create({
-    actor: actor._id, action, targetType: 'user', targetId,
+    actor: actor._id, action, targetType, targetId,
     reason, metadata
   });
 }
@@ -40,7 +40,7 @@ async function createInvitation(req, res) {
       expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
     });
     await audit(req.user, 'managed_account_invitation_created', invitation._id,
-      'Created a single-use, expiring account invitation.', { invitedRole, invitedEmail });
+      'Created a single-use, expiring account invitation.', { invitedRole, invitedEmail }, 'system');
     return res.status(201).json({
       invitation: { token: rawToken, invitedRole, invitedEmail, expiresAt: invitation.expiresAt },
       message: 'This private invitation can be used once and expires in seven days.'
