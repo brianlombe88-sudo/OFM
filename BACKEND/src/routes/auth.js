@@ -24,4 +24,5 @@ router.put('/profile', auth, updateProfile);
 // The canonical auth controller and authentication middleware remain unchanged.
 router.use('/managed', require('./managedAccounts'));
 
-module.exports = { router, publicBuyerRegistrationOnly };
+module.exports = router;
+module.exports.publicBuyerRegistrationOnly = publicBuyerRegistrationOnly;
