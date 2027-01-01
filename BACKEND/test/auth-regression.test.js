@@ -1,4 +1,4 @@
-const test = require('node:test');
+const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const bcrypt = require('bcryptjs');
 const mongoose = require('mongoose');
@@ -9,7 +9,7 @@ let previousJwtSecret;
 let User;
 let login;
 
-test.before(async () => {
+before(async () => {
   previousJwtSecret = process.env.JWT_SECRET;
   process.env.JWT_SECRET = 'ofm-regression-test-secret-only-not-for-production';
   mongo = await MongoMemoryServer.create();
@@ -18,7 +18,7 @@ test.before(async () => {
   ({ login } = require('../src/controllers/authController'));
 });
 
-test.after(async () => {
+after(async () => {
   await mongoose.disconnect();
   if (mongo) await mongo.stop();
   if (previousJwtSecret === undefined) delete process.env.JWT_SECRET;
