@@ -5,14 +5,15 @@ const {
   confirmPayment, confirmDelivery, openDispute
 } = require('../controllers/orderController');
 const { auth } = require('../middleware/auth');
+const { requireAccountVerification } = require('../middleware/requireAccountVerification');
 
-router.post('/checkout', auth, checkout);
-router.post('/', auth, createOrder);
-router.get('/', auth, getOrders);
-router.post('/:id/confirm-delivery', auth, confirmDelivery);
-router.post('/:id/disputes', auth, openDispute);
-router.get('/:id', auth, getOrder);
-router.put('/:id/status', auth, updateOrderStatus);
-router.post('/payment/confirm', auth, confirmPayment);
+router.post('/checkout', auth, requireAccountVerification, checkout);
+router.post('/', auth, requireAccountVerification, createOrder);
+router.get('/', auth, requireAccountVerification, getOrders);
+router.post('/:id/confirm-delivery', auth, requireAccountVerification, confirmDelivery);
+router.post('/:id/disputes', auth, requireAccountVerification, openDispute);
+router.get('/:id', auth, requireAccountVerification, getOrder);
+router.put('/:id/status', auth, requireAccountVerification, updateOrderStatus);
+router.post('/payment/confirm', auth, requireAccountVerification, confirmPayment);
 
 module.exports = router;

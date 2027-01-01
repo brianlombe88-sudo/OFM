@@ -10,7 +10,7 @@ const dashboardForRole = {
   admin: '/admin-dashboard'
 }
 
-export default function RoleGate({ allowedRoles, children }) {
+export default function RoleGate({ allowedRoles, requireFacilityAgent = false, children }) {
   const location = useLocation()
   const [attempt, setAttempt] = useState(0)
   const [status, setStatus] = useState({ type: 'loading' })
@@ -49,9 +49,12 @@ export default function RoleGate({ allowedRoles, children }) {
           ...verifiedUser,
           id: verifiedUser._id || verifiedUser.id || cachedUser.id
         }))
+        const isApprovedFacilityAgent = verifiedUser.role === 'marketeer' && verifiedUser.isFacilityAgent === true
         setStatus({
-          type: allowedRoles.includes(verifiedUser.role) ? 'allowed' : 'forbidden',
-          role: verifiedUser.role
+          type: allowedRoles.includes(verifiedUser.role) &&
+            (requireFacilityAgent ? isApprovedFacilityAgent : !isApprovedFacilityAgent) ? 'allowed' : 'forbidden',
+          role: verifiedUser.role,
+          isFacilityAgent: isApprovedFacilityAgent
         })
       })
       .catch(() => {
@@ -62,7 +65,7 @@ export default function RoleGate({ allowedRoles, children }) {
       })
 
     return () => { active = false }
-  }, [token, attempt, allowedRoles.join('|')])
+  }, [token, attempt, allowedRoles.join('|'), requireFacilityAgent])
 
   if (status.type === 'loading') {
     return <div className="dashboard-shell"><div className="dashboard-loading">Verifying your OFM workspace…</div></div>
@@ -73,7 +76,7 @@ export default function RoleGate({ allowedRoles, children }) {
   }
 
   if (status.type === 'forbidden') {
-    return <Navigate to={dashboardForRole[status.role] || '/'} replace />
+    return <Navigate to={status.isFacilityAgent ? '/agent-dashboard' : (dashboardForRole[status.role] || '/')} replace />
   }
 
   if (status.type === 'error') {

@@ -8,11 +8,12 @@ const {
   completeDelivery
 } = require('../controllers/deliveryController');
 const { auth, authorize } = require('../middleware/auth');
+const { requireAccountVerification } = require('../middleware/requireAccountVerification');
 
-router.get('/', auth, authorize(['transporter']), getAvailableJobs);
-router.get('/my', auth, authorize(['transporter']), getMyDeliveries);
-router.post('/accept', auth, authorize(['transporter']), acceptJob);
-router.put('/status', auth, authorize(['transporter', 'admin']), updateDeliveryStatus);
-router.post('/complete', auth, authorize(['transporter']), completeDelivery);
+router.get('/', auth, authorize(['transporter']), requireAccountVerification, getAvailableJobs);
+router.get('/my', auth, authorize(['transporter']), requireAccountVerification, getMyDeliveries);
+router.post('/accept', auth, authorize(['transporter']), requireAccountVerification, acceptJob);
+router.put('/status', auth, authorize(['transporter', 'admin']), requireAccountVerification, updateDeliveryStatus);
+router.post('/complete', auth, authorize(['transporter']), requireAccountVerification, completeDelivery);
 
 module.exports = router;

@@ -26,7 +26,7 @@ export default function Login() {
       if (!result.token) throw new Error(result.message || 'Login failed.')
       localStorage.setItem('fm_token', result.token)
       localStorage.setItem('fm_user', JSON.stringify(result.user))
-      navigate(dashboardForRole[result.user?.role] || '/')
+      navigate(result.user?.role === 'marketeer' && result.user?.isFacilityAgent ? '/agent-dashboard' : (dashboardForRole[result.user?.role] || '/'))
     } catch (requestError) {
       setError(requestError.message || 'Login failed. Please try again.')
     } finally {

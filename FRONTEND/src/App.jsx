@@ -17,6 +17,9 @@ import BuyerDashboard from './pages/BuyerDashboard'
 import TransporterDashboard from './pages/TransporterDashboard'
 import AdminDashboard from './pages/AdminDashboard'
 import AdminControlCentre from './pages/AdminControlCentre'
+import AdminOnboarding from './pages/AdminOnboarding'
+import AgentDashboard from './pages/AgentDashboard'
+import AgentRegistration from './pages/AgentRegistration'
 import Login from './pages/Login'
 import OwnerSetup from './pages/OwnerSetup'
 import Register from './pages/Register'
@@ -46,6 +49,11 @@ export default function App() {
           <Route path="/transporter-dashboard" element={<RoleGate allowedRoles={['transporter']}><TransporterDashboard /></RoleGate>} />
           <Route path="/admin-dashboard" element={<RoleGate allowedRoles={['admin']}><AdminDashboard /></RoleGate>} />
           <Route path="/admin-control" element={<RoleGate allowedRoles={['admin']}><AdminControlCentre /></RoleGate>} />
+          <Route path="/admin-onboarding" element={<RoleGate allowedRoles={['admin']}><AdminOnboarding /></RoleGate>} />
+          <Route path="/agent-dashboard" element={<RoleGate allowedRoles={['marketeer']} requireFacilityAgent><AgentDashboard /></RoleGate>} />
+          <Route path="/managed-register" element={<AgentRegistration />} />
+          {/* Backward-compatible path for previously issued agent registration links. */}
+          <Route path="/agent-register" element={<AgentRegistration />} />
           <Route path="/login" element={<Login />} />
           <Route path="/owner-setup" element={<OwnerSetup />} />
           <Route path="/register" element={<Register />} />
