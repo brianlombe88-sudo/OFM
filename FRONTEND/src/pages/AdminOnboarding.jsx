@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   createManagedInvitation, getManagedApplications, reviewManagedApplication,
-  getManagedFacilities, setFacilityStatus
+  getManagedFacilities, setFacilityStatus, submitFacility
 } from '../managedAccountsApi';
 
 const token = () => localStorage.getItem('fm_token');
@@ -14,6 +14,8 @@ export default function AdminOnboarding() {
   const [role, setRole] = useState('agent');
   const [email, setEmail] = useState('');
   const [inviteLink, setInviteLink] = useState('');
+  const [agentEmail, setAgentEmail] = useState('');
+  const [facility, setFacility] = useState({ name: '', marketName: '', province: '', district: '', town: '', address: '', capacity: '', capacityUnit: 'kg', contactPhone: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -45,6 +47,18 @@ export default function AdminOnboarding() {
     try {
       await reviewManagedApplication(token(), application._id, action, reason);
       setNotice(action === 'approve' ? 'Application approved and account activated.' : 'Application rejected; account remains inactive.');
+      await refresh();
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
+
+  async function createFacility(event) {
+    event.preventDefault(); setBusy(true); setError(''); setNotice('');
+    try {
+      await submitFacility(token(), { ...facility, agentEmail });
+      setFacility({ name: '', marketName: '', province: '', district: '', town: '', address: '', capacity: '', capacityUnit: 'kg', contactPhone: '' });
+      setAgentEmail('');
+      setNotice('Facility registered and activated by an administrator.');
       await refresh();
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
@@ -83,7 +97,14 @@ export default function AdminOnboarding() {
       <button className="btn-primary md:col-span-2" disabled={busy}>Create private invitation</button>
       {inviteLink && <div className="md:col-span-2 rounded-xl border p-3"><strong>Single-use invitation link</strong><input className="form-control mt-2" readOnly value={inviteLink} onFocus={e=>e.target.select()} /><button type="button" className="btn-secondary mt-2" onClick={()=>navigator.clipboard?.writeText(inviteLink)}>Copy link</button></div>}
     </form>}
-    {tab==='facilities' && <div className="space-y-3">
+    {tab==='facilities' && <div className="space-y-5">
+      <form className="grid gap-3 rounded-xl border p-4 md:grid-cols-2" onSubmit={createFacility}>
+        <h2 className="text-lg font-bold md:col-span-2">Register an administrator-managed facility</h2>
+        {['name','marketName','province','district','town','address','capacity','capacityUnit','contactPhone'].map(key => <label key={key} className="text-sm font-medium">{({name:'Facility name',marketName:'Market name',province:'Province',district:'District',town:'Town',address:'Physical address',capacity:'Capacity',capacityUnit:'Capacity unit',contactPhone:'Contact phone'})[key]}<input className="form-control mt-1" required={key !== 'contactPhone'} type={key === 'capacity' ? 'number' : 'text'} min={key === 'capacity' ? '0.01' : undefined} value={facility[key]} onChange={e=>setFacility(current=>({...current,[key]:e.target.value}))} /></label>)}
+        <label className="text-sm font-medium md:col-span-2">Assign approved agent email (optional)<input className="form-control mt-1" type="email" value={agentEmail} onChange={e=>setAgentEmail(e.target.value)} /></label>
+        <button className="btn-primary md:col-span-2" disabled={busy}>Register and activate facility</button>
+      </form>
+      <h2 className="text-lg font-bold">Facility review and management</h2>
       {facilities.map(site=><article key={site._id} className="rounded-xl border p-4"><div className="flex justify-between gap-2"><strong>{site.name}</strong><span className="text-xs font-bold uppercase">{site.status}</span></div><p className="text-sm text-gray-600">{site.marketName} · {site.location?.town}, {site.location?.district}</p>
         {site.status!=='active' && <button className="btn-primary mt-3" disabled={busy} onClick={()=>facilityStatus(site,'active')}>Approve &amp; activate</button>}
         {site.status==='active' && <button className="btn-secondary mt-3" disabled={busy} onClick={()=>facilityStatus(site,'suspended')}>Suspend facility</button>}
