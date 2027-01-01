@@ -62,6 +62,7 @@ test('unverified farmers and transporters are blocked from protected services', 
   assert.equal(run({ role: 'transporter', isIdVerified: false }).response.statusCode, 403);
   assert.equal(run({ role: 'farmer', isIdVerified: true, isFarmVerified: true }).nextCalled, true);
   assert.equal(run({ role: 'transporter', isIdVerified: true }).nextCalled, true);
+  assert.equal(run({ role: 'marketeer', isFacilityAgent: true, isActive: true }).response.statusCode, 403);
   assert.equal(run({ role: 'admin' }).nextCalled, true);
 });
 
