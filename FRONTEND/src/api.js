@@ -522,8 +522,8 @@ export async function respondToOffer(id, payload, token) { const res = await fet
 export async function getStorageFacilities() { return fetchReadJson(`${API_URL}/api/storage/facilities`) }
 export async function getManagedStorageFacilities(token) { return fetch(`${API_URL}/api/storage/facilities/manage`, { headers: { Authorization: `Bearer ${token}` } }).then(res => parseApiResponse(res)) }
 export async function getMyStorageFacilities(token) { return fetch(`${API_URL}/api/storage/facilities/mine`, { headers: { Authorization: `Bearer ${token}` } }).then(res => parseApiResponse(res)) }
-export async function createStorageFacility(payload, token) { return fetch(`${API_URL}/api/storage/facilities`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) }).then(res => parseApiResponse(res)) }
-export async function updateStorageFacility(id, status, token) { return fetch(`${API_URL}/api/storage/facilities/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ status }) }).then(res => parseApiResponse(res)) }
+export async function createStorageFacility(payload, token) { const res = await fetch(`${API_URL}/api/storage/facilities`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) }); const data = await parseApiResponse(res); if (!res.ok) throw new Error(data.message || 'Unable to register facility.'); return data }
+export async function updateStorageFacility(id, status, token, reason) { const res = await fetch(`${API_URL}/api/storage/facilities/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ status, reason }) }); const data = await parseApiResponse(res); if (!res.ok) throw new Error(data.message || 'Unable to update facility.'); return data }
 export async function getStorageRequests(token) { return fetch(`${API_URL}/api/storage/requests`, { headers: { Authorization: `Bearer ${token}` } }).then(res => parseApiResponse(res)) }
 export async function createStorageRequest(payload, token) { return fetch(`${API_URL}/api/storage/requests`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) }).then(res => parseApiResponse(res)) }
 export async function updateStorageRequest(id, action, note, token) { return fetch(`${API_URL}/api/storage/requests/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ action, note }) }).then(res => parseApiResponse(res)) }
@@ -568,4 +568,47 @@ export async function featureAdminListing(token, payload) {
 export async function getSecurityListings(token, params = {}) {
   const query = new URLSearchParams(params);
   return adminSecurityRequest(`/listings?${query}`, token);
+}
+
+ 
+// Agent registration and approval
+async function agentRequest(path, token, options = {}) {
+  const res = await fetch(`${API_URL}/api/agents${path}`, {
+    ...options,
+    headers: {
+      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(options.headers || {})
+    }
+  });
+  const data = await parseApiResponse(res);
+  if (!res.ok) throw new Error(data.message || 'Agent request failed.');
+  return data;
+}
+export async function registerInvitedAgent(payload) {
+  return agentRequest('/register-invited', null, { method: 'POST', body: JSON.stringify(payload) });
+}
+export async function createAgentInvitation(token, email = '', role = 'agent') {
+  return agentRequest('/invitations', token, { method: 'POST', body: JSON.stringify({ email, role }) });
+}
+export async function getAgentApplications(token) {
+  return agentRequest('/applications', token);
+}
+export async function reviewAgentApplication(token, id, action, reason) {
+  return agentRequest(`/applications/${encodeURIComponent(id)}/review`, token, {
+    method: 'PATCH', body: JSON.stringify({ action, reason })
+  });
+}
+
+export async function getPendingManagedAccounts(token) {
+  return agentRequest('/accounts/verification', token);
+}
+export async function reviewManagedAccount(token, id, action, reason) {
+  return agentRequest(`/accounts/${encodeURIComponent(id)}/verification`, token, {
+    method: 'PATCH', body: JSON.stringify({ action, reason })
+  });
+}
+
+export async function getMyAgentRegistrations(token) {
+  return agentRequest('/my-registrations', token);
 }

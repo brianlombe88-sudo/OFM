@@ -18,7 +18,7 @@ const listUsers = async (req, res) => {
     const page = Math.max(1, Math.min(10000, Number(req.query.page) || 1));
     const limit = Math.max(1, Math.min(50, Number(req.query.limit) || 20));
     const filter = {};
-    if (['buyer', 'farmer', 'marketeer', 'transporter', 'admin'].includes(req.query.role)) filter.role = req.query.role;
+    if (['buyer', 'farmer', 'marketeer', 'transporter', 'agent', 'admin'].includes(req.query.role)) filter.role = req.query.role;
     if (req.query.status === 'active') filter.isActive = true;
     if (req.query.status === 'inactive') filter.isActive = false;
     if (req.query.q) {
