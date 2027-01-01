@@ -4,6 +4,7 @@ const User = require('../models/User');
 const AccountInvitation = require('../models/AccountInvitation');
 const AccountApplication = require('../models/AccountApplication');
 const AdminAuditLog = require('../models/AdminAuditLog');
+const { isApprovedFacilityAgent } = require('../middleware/requireApprovedFacilityAgent');
 
 const clean = (value, max = 160) => typeof value === 'string' ? value.trim().slice(0, max) : '';
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -18,7 +19,7 @@ async function audit(actor, action, targetId, reason, metadata = {}) {
 async function createInvitation(req, res) {
   try {
     const isAdmin = req.user?.role === 'admin';
-    const isApprovedAgent = req.user?.role === 'marketeer' && req.user?.isFacilityAgent === true && req.user?.isActive === true;
+    const isApprovedAgent = await isApprovedFacilityAgent(req.user);
     if (!isAdmin && !isApprovedAgent) {
       return res.status(403).json({ message: 'An administrator or approved facility agent must issue this invitation.' });
     }
