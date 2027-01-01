@@ -53,12 +53,7 @@ export default function AdminOnboarding() {
   async function facilityStatus(site, status) {
     setBusy(true); setError('');
     try {
-      const response = await fetch(`${import.meta.env.VITE_API_URL || (import.meta.env.PROD ? '' : 'http://localhost:5000')}/api/storage/facilities/${site._id}`, {
-        method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token()}` },
-        body: JSON.stringify({ status })
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.message || 'Unable to update facility.');
+      await setFacilityStatus(token(), site._id, status);
       setNotice(`Facility ${status}.`); await refresh();
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
