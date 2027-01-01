@@ -32,6 +32,8 @@ export const getManagedFacilities = token =>
   request('/api/storage/facilities/manage', { token });
 export const submitFacility = (token, facility) =>
   request('/api/storage/facilities', { token, method: 'POST', body: facility });
+export const setFacilityStatus = (token, id, status) =>
+  request(`/api/storage/facilities/${encodeURIComponent(id)}`, { token, method: 'PATCH', body: { status } });
 export const getStorageRequests = token =>
   request('/api/storage/requests', { token });
 export const updateStorageRequest = (token, id, action, details = {}) =>
