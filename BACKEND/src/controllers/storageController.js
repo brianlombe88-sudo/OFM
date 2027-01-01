@@ -183,8 +183,8 @@ async function createRequest(req, res) {
 async function updateRequest(req, res) {
   try {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(400).json({ message: 'Invalid storage request id.' });
-    const { action, note = '' } = req.body || {};
-    if (typeof note !== 'string' || note.length > 500) return res.status(400).json({ message: 'Note must be 500 characters or fewer.' });
+    const { action, note = '', paymentReference = '' } = req.body || {};
+    if (typeof note !== 'string' || note.length > 500 || typeof paymentReference !== 'string' || paymentReference.length > 120) return res.status(400).json({ message: 'Note or payment reference is invalid.' });
     const request = await StorageRequest.findById(req.params.id);
     if (!request) return res.status(404).json({ message: 'Storage request not found.' });
     const isBuyer = request.buyer.equals(req.user._id);
@@ -216,6 +216,15 @@ async function updateRequest(req, res) {
         await StorageFacility.updateOne({ _id: facility._id }, { $inc: { reservedCapacity: -request.quantity } });
         request.capacityReserved = false;
       }
+    } else if (action === 'confirm-payment' && (isAgent || isAdmin) &&
+        request.status === 'collected' && request.paymentStatus === 'pending') {
+      if (!paymentReference.trim()) {
+        return res.status(400).json({ message: 'A payment reference or confirmation note is required.' });
+      }
+      request.paymentStatus = 'confirmed';
+      request.paymentReference = paymentReference.trim();
+      request.paymentConfirmedBy = req.user._id;
+      request.paymentConfirmedAt = new Date();
     } else {
       return res.status(400).json({ message: 'This action is not available for the current request status or account.' });
     }
@@ -230,11 +239,11 @@ async function updateRequest(req, res) {
       rejected: 'The facility could not accept this storage request.',
       cancelled: 'Your storage request was cancelled.'
     };
-    await notify(request.buyer, request, 'Storage update', messages[request.status] || 'Your storage request has been updated.');
+    await notify(request.buyer, request, 'Storage update', action === 'confirm-payment' ? 'The facility has confirmed receipt of your payment.' : (messages[request.status] || 'Your storage request has been updated.'));
     if (request.status === 'approved' || request.status === 'rejected' || request.status === 'collected') {
       await notify(request.seller, request, 'Storage update', messages[request.status] || 'The storage request has been updated.');
     }
-    res.json({ request, message: messages[request.status] || 'Storage request updated.' });
+    res.json({ request, message: action === 'confirm-payment' ? 'Buyer payment confirmation recorded.' : (messages[request.status] || 'Storage request updated.') });
   } catch (error) {
     console.error('Storage request update failed', error);
     res.status(500).json({ message: 'Unable to update storage request.' });
