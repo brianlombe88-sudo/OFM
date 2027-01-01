@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   createManagedInvitation, getManagedApplications, reviewManagedApplication,
-  getMyFacilities
+  getManagedFacilities
 } from '../managedAccountsApi';
 
 const token = () => localStorage.getItem('fm_token');
@@ -20,7 +20,7 @@ export default function AdminOnboarding() {
 
   const refresh = useCallback(async () => {
     const authToken = token();
-    const [apps, sites] = await Promise.all([getManagedApplications(authToken), getMyFacilities(authToken)]);
+    const [apps, sites] = await Promise.all([getManagedApplications(authToken), getManagedFacilities(authToken)]);
     setApplications(apps.applications || []);
     setFacilities(sites.facilities || []);
   }, []);
