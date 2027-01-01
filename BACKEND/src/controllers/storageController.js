@@ -75,7 +75,7 @@ async function createFacility(req, res) {
         email: body.agentEmail.trim().toLowerCase(), role: 'marketeer',
         isFacilityAgent: true, isActive: true
       });
-      if (!assignedAgent) return res.status(404).json({ message: 'No active, approved facility agent was found for that email.' });
+      if (!assignedAgent || !(await isApprovedFacilityAgent(assignedAgent))) return res.status(404).json({ message: 'No active, administrator-approved facility agent was found for that email.' });
     }
 
     const facility = await StorageFacility.create({
