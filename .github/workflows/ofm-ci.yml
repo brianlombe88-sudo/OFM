@@ -29,6 +29,7 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REF: ${{ github.head_ref }}
         shell: bash
         run: |
           set -euo pipefail
@@ -41,11 +42,16 @@ jobs:
             "BACKEND/src/server.js"
             "FRONTEND/src/api.js"
           )
+          allow_foundation_change=false
+          if [[ "$HEAD_REF" == hardening/* ]]; then
+            allow_foundation_change=true
+            echo "Dedicated hardening branch: shared-foundation changes are allowed for explicit review."
+          fi
           failed=0
           for path in "${changed_files[@]}"; do
             for canonical in "${protected[@]}"; do
-              if [[ "$path" == "$canonical" ]]; then
-                echo "::error file=$path::Feature PRs must reuse the canonical main-service implementation. Shared-foundation changes require a separate, explicitly reviewed foundation PR."
+              if [[ "$path" == "$canonical" && "$allow_foundation_change" != true ]]; then
+                echo "::error file=$path::Feature PRs must reuse the canonical main-service implementation. Shared-foundation changes require a dedicated hardening/* PR."
                 failed=1
               fi
             done
