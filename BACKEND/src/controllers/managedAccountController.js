@@ -18,7 +18,7 @@ async function audit(actor, action, targetId, reason, metadata = {}) {
 async function createInvitation(req, res) {
   try {
     const isAdmin = req.user?.role === 'admin';
-    const isApprovedAgent = req.user?.isFacilityAgent === true && req.user?.isActive === true;
+    const isApprovedAgent = req.user?.role === 'marketeer' && req.user?.isFacilityAgent === true && req.user?.isActive === true;
     if (!isAdmin && !isApprovedAgent) {
       return res.status(403).json({ message: 'An administrator or approved facility agent must issue this invitation.' });
     }
