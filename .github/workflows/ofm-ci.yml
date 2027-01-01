@@ -21,6 +21,66 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Guard the canonical OFM shared foundation
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REF: ${{ github.head_ref }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t changed_files < <(git diff --name-only "$BASE_SHA" "$HEAD_SHA")
+          protected=(
+            "BACKEND/src/middleware/auth.js"
+            "BACKEND/src/middleware/security.js"
+            "BACKEND/src/models/User.js"
+            "BACKEND/src/controllers/authController.js"
+            "BACKEND/src/server.js"
+            "FRONTEND/src/api.js"
+          )
+          allow_foundation_change=false
+          if [[ "$HEAD_REF" == hardening/* ]]; then
+            allow_foundation_change=true
+            echo "Dedicated hardening branch: shared-foundation changes are allowed for explicit review."
+          fi
+          failed=0
+          for path in "${changed_files[@]}"; do
+            for canonical in "${protected[@]}"; do
+              if [[ "$path" == "$canonical" && "$allow_foundation_change" != true ]]; then
+                echo "::error file=$path::Feature PRs must reuse the canonical main-service implementation. Shared-foundation changes require a dedicated hardening/* PR."
+                failed=1
+              fi
+            done
+            if [[ "$path" == BACKEND/*/middleware/auth.js && "$path" != "BACKEND/src/middleware/auth.js" ]]; then
+              echo "::error file=$path::Competing authentication middleware is not allowed."
+              failed=1
+            fi
+            if [[ "$path" == BACKEND/*/middleware/security.js && "$path" != "BACKEND/src/middleware/security.js" ]]; then
+              echo "::error file=$path::Competing security middleware is not allowed."
+              failed=1
+            fi
+            if [[ "$path" == BACKEND/*/models/User.js && "$path" != "BACKEND/src/models/User.js" ]]; then
+              echo "::error file=$path::A second User model is not allowed."
+              failed=1
+            fi
+            if [[ "$path" == BACKEND/*/controllers/authController.js && "$path" != "BACKEND/src/controllers/authController.js" ]]; then
+              echo "::error file=$path::A competing authentication controller is not allowed."
+              failed=1
+            fi
+            if [[ "$path" == BACKEND/*/server.js && "$path" != "BACKEND/src/server.js" ]]; then
+              echo "::error file=$path::A second backend bootstrap is not allowed."
+              failed=1
+            fi
+          done
+          if [[ "$failed" -ne 0 ]]; then
+            echo "Feature PRs must integrate through the existing OFM trunk foundation."
+            exit 1
+          fi
+          echo "Shared foundation guard passed."
 
       - name: Set up Node.js
         uses: actions/setup-node@v4

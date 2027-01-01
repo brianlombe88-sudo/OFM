@@ -13,6 +13,7 @@ const {
   createRateLimiter,
   createGatewaySecretGuard
 } = require('./middleware/security');
+const { isLocalDatabaseFallbackAllowed } = require('./services/databasePolicy');
 
 if (!process.env.JWT_SECRET) {
   console.error('❌ JWT_SECRET is not configured');
@@ -27,18 +28,19 @@ async function connectDatabase() {
   try {
     if (!configuredUri) throw new Error('MONGODB_URI is not configured');
     await mongoose.connect(configuredUri, { serverSelectionTimeoutMS: 5000 });
-    console.log('✅ MongoDB connected');
+    console.log('✅ MongoDB connected; database:', mongoose.connection.name);
   } catch (error) {
-    if (process.env.NODE_ENV === 'production') {
-      console.error('❌ MongoDB error:', error.message);
+    if (!isLocalDatabaseFallbackAllowed(process.env)) {
+      console.error('❌ MongoDB connection failed; refusing local or in-memory fallback:', error.message);
       process.exit(1);
+      return;
     }
 
-    console.warn('⚠️ Configured MongoDB is unavailable, trying local MongoDB:', error.message);
+    console.warn('⚠️ Explicit local-development fallback enabled; configured MongoDB is unavailable:', error.message);
 
     try {
       await mongoose.connect(fallbackLocalMongoUri, { serverSelectionTimeoutMS: 3000 });
-      console.log('✅ Local MongoDB connected');
+      console.log('✅ Local MongoDB connected; database:', mongoose.connection.name);
     } catch (localError) {
       console.warn('⚠️ Local MongoDB is unavailable, starting an in-memory database:', localError.message);
 
@@ -46,7 +48,7 @@ async function connectDatabase() {
         const { MongoMemoryServer } = require('mongodb-memory-server');
         const memoryServer = await MongoMemoryServer.create();
         await mongoose.connect(memoryServer.getUri());
-        console.log('✅ MongoDB connected using in-memory database');
+        console.log('✅ In-memory MongoDB connected; database:', mongoose.connection.name);
       } catch (memoryError) {
         console.error('❌ MongoDB error:', memoryError.message);
         process.exit(1);
@@ -129,7 +131,10 @@ app.get('/', (req, res) => {
 });
 
 app.get('/health', (req, res) => {
-  res.json({ message: '🌾 OFM API is running', version: '1.0.0' });
+  if (mongoose.connection.readyState !== 1) {
+    return res.status(503).json({ status: 'not_ready' });
+  }
+  return res.json({ status: 'ok', service: 'ofm-backend', version: '1.0.0' });
 });
 
 app.use('/api/auth', require('./routes/auth'));
@@ -151,6 +156,11 @@ app.use('/api/analytics', require('./routes/analytics'));
 
 const PORT = process.env.PORT || 5000;
 connectDatabase().then(() => {
+  if (mongoose.connection.readyState !== 1) {
+    console.error('❌ Database is not ready; refusing to start HTTP server');
+    process.exit(1);
+    return;
+  }
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`🚀 Server running on 0.0.0.0:${PORT}`);
   });
