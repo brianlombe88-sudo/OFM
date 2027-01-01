@@ -1,3 +1,5 @@
+import { waitForBackend } from './api';
+
 // Feature-specific API adapter. It uses the same VITE_API_URL convention as the shared API client.
 const API_URL = import.meta.env.VITE_API_URL || (import.meta.env.PROD ? '' : 'http://localhost:5000');
 
@@ -5,9 +7,18 @@ async function request(path, { token, method = 'GET', body } = {}) {
   const headers = {};
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
-  const response = await fetch(`${API_URL}${path}`, {
-    method, headers, body: body === undefined ? undefined : JSON.stringify(body)
-  });
+  const options = { method, headers, body: body === undefined ? undefined : JSON.stringify(body) };
+  let response;
+  try {
+    response = await fetch(`${API_URL}${path}`, options);
+  } catch {
+    await waitForBackend();
+    response = await fetch(`${API_URL}${path}`, options);
+  }
+  if ([502, 503, 504].includes(response.status)) {
+    await waitForBackend();
+    response = await fetch(`${API_URL}${path}`, options);
+  }
   const raw = await response.text();
   let data = {};
   try { data = raw ? JSON.parse(raw) : {}; }
