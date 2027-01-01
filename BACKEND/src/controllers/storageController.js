@@ -68,7 +68,7 @@ async function createFacility(req, res) {
     let assignedAgent = null;
     if (body.agentEmail) {
       if (!isAdmin) return res.status(403).json({ message: 'Only an administrator can assign another facility agent.' });
-      if (typeof body.agentEmail !== 'string' || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(body.agentEmail.trim())) {
+      if (typeof body.agentEmail !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.agentEmail.trim())) {
         return res.status(400).json({ message: 'Enter a valid facility agent email.' });
       }
       assignedAgent = await User.findOne({
