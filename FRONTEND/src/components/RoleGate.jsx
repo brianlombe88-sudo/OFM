@@ -64,7 +64,7 @@ export default function RoleGate({ allowedRoles, requireFacilityAgent = false, c
       })
 
     return () => { active = false }
-  }, [token, attempt, allowedRoles.join('|')])
+  }, [token, attempt, allowedRoles.join('|'), requireFacilityAgent])
 
   if (status.type === 'loading') {
     return <div className="dashboard-shell"><div className="dashboard-loading">Verifying your OFM workspace…</div></div>
