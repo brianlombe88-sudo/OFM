@@ -51,6 +51,8 @@ export default function App() {
           <Route path="/admin-control" element={<RoleGate allowedRoles={['admin']}><AdminControlCentre /></RoleGate>} />
           <Route path="/admin-onboarding" element={<RoleGate allowedRoles={['admin']}><AdminOnboarding /></RoleGate>} />
           <Route path="/agent-dashboard" element={<RoleGate allowedRoles={['marketeer']} requireFacilityAgent><AgentDashboard /></RoleGate>} />
+          <Route path="/managed-register" element={<AgentRegistration />} />
+          {/* Backward-compatible path for previously issued agent registration links. */}
           <Route path="/agent-register" element={<AgentRegistration />} />
           <Route path="/login" element={<Login />} />
           <Route path="/owner-setup" element={<OwnerSetup />} />
