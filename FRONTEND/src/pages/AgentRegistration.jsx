@@ -78,7 +78,7 @@ export default function AgentRegistration() {
 
   const canRequestCode = Boolean(
     form.invitationToken && form.name.trim() &&
-    /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(form.email)
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)
   );
   const canSubmit = emailVerified && form.name.trim() &&
     form.phone.trim().length >= 6 &&
@@ -125,7 +125,7 @@ export default function AgentRegistration() {
           )}
           {emailSent && !emailVerified && (
             <label>Email verification code
-              <input className="form-control" name="emailCode" inputMode="numeric" autoComplete="one-time-code" maxLength="6" value={code} onChange={event => setCode(event.target.value.replace(/\\D/g, '').slice(0, 6))} placeholder="Enter the 6-digit code" />
+              <input className="form-control" name="emailCode" inputMode="numeric" autoComplete="one-time-code" maxLength="6" value={code} onChange={event => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="Enter the 6-digit code" />
               <span className="text-xs text-gray-500">Check your inbox and spam folder. The code expires in five minutes.</span>
               <button type="button" className="btn-secondary mt-2 w-full" onClick={verifyCode} disabled={busy || code.length !== 6}>
                 {busy ? 'Verifying…' : 'Verify email'}
