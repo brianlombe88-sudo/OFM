@@ -1,5 +1,5 @@
 import React from 'react'
-import { Routes, Route } from 'react-router-dom'
+import { Routes, Route, useLocation } from 'react-router-dom'
 import Home from './pages/Home'
 import SellerProfile from './pages/SellerProfile'
 import CommunityDirectory from './pages/CommunityDirectory'
@@ -27,9 +27,11 @@ import Nav from './components/Nav'
 import RoleGate from './components/RoleGate'
 
 export default function App() {
+  const location = useLocation()
+  const isInvitationRegistration = ['/managed-register', '/agent-register'].includes(location.pathname)
   return (
     <div className="app">
-      <Nav />
+      {!isInvitationRegistration && <Nav />
       <main>
         <Routes>
           <Route path="/" element={<Home />} />
