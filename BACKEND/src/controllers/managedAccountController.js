@@ -99,7 +99,7 @@ async function verifyInvitationEmailCode(req, res) {
     const token = clean(req.body?.invitationToken, 200);
     const email = clean(req.body?.email, 254).toLowerCase();
     const code = clean(req.body?.code, 6);
-    if (!emailPattern.test(email) || !/^[a-f0-9]{64}$/i.test(token) || !/^\\d{6}$/.test(code)) {
+    if (!emailPattern.test(email) || !/^[a-f0-9]{64}$/i.test(token) || !/^\d{6}$/.test(code)) {
       return res.status(400).json({ message: 'Enter the invited email address and six-digit code.' });
     }
     const invitation = await findOpenInvitation(token);
