@@ -64,7 +64,7 @@ export default function AgentRegistration() {
     finally { setBusy(false); }
   }
 
-  const canRequestCode = Boolean(form.invitationToken && form.name.trim() && /^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(form.email));
+  const canRequestCode = Boolean(form.invitationToken && form.name.trim() && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email));
   const canSubmit = emailVerified && form.name.trim() && form.phone.trim().length >= 6 &&
     form.password.length >= 12 && form.password.length <= 128;
 
