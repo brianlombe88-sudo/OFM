@@ -31,7 +31,7 @@ export default function App() {
   const isInvitationRegistration = ['/managed-register', '/agent-register'].includes(location.pathname)
   return (
     <div className="app">
-      {!isInvitationRegistration && <Nav />
+      {!isInvitationRegistration && <Nav />}
       <main>
         <Routes>
           <Route path="/" element={<Home />} />
