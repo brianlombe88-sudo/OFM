@@ -211,8 +211,8 @@ async function registerInvitedAccount(req, res) {
     }
     if (claimedInvitationId) {
       await AccountInvitation.updateOne(
-        { _id: claimedInvitationId, consumedBy: null },
-        { $set: { consumedAt: null } }
+        { _id: claimedInvitationId, consumedBy: { $in: [null, createdUserId] } },
+        { $set: { consumedAt: null, consumedBy: null } }
       ).catch(() => {});
     }
     if (claimedVerificationId) {
