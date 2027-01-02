@@ -68,7 +68,7 @@ export default function AgentRegistration() {
       // The backend consumes the invitation on successful submission. Replace the
       // registration form with a terminal confirmation; re-opening the link cannot
       // submit another application.
-      setSuccess(result.message || 'Your application has been submitted for administrator review.');
+      setSuccess('submitted');
       setForm({ invitationToken: '', name: '', email: '', phone: '', password: '' });
       setCode('');
     } catch (err) {
@@ -91,8 +91,8 @@ export default function AgentRegistration() {
           <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-green-100 text-3xl text-green-800">✓</div>
           <p className="section-kicker">Our Farm Market</p>
           <h1 className="mb-4 text-2xl font-bold text-gray-900">Application submitted</h1>
-          <p className="mb-3 text-gray-700">{success}</p>
-          <p className="text-sm leading-6 text-gray-600">This invitation link has now been used and cannot be used to register again. Your account remains inactive until an OFM administrator reviews and approves your application. You cannot sign in or access a dashboard before approval.</p>
+          <p className="mb-3 text-gray-700">Your account application has been submitted.</p>
+          <p className="text-gray-700">Thank you</p>
         </section>
       </main>
     );
