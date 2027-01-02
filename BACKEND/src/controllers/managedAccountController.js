@@ -4,6 +4,8 @@ const User = require('../models/User');
 const AccountInvitation = require('../models/AccountInvitation');
 const AccountApplication = require('../models/AccountApplication');
 const AdminAuditLog = require('../models/AdminAuditLog');
+const ManagedInvitationEmailVerification = require('../models/ManagedInvitationEmailVerification');
+const { issueManagedInvitationCode, verifyManagedInvitationCode } = require('../services/managedInvitationEmailVerification');
 const { isApprovedFacilityAgent } = require('../middleware/requireApprovedFacilityAgent');
 
 const clean = (value, max = 160) => typeof value === 'string' ? value.trim().slice(0, max) : '';
@@ -51,8 +53,78 @@ async function createInvitation(req, res) {
   }
 }
 
+async function findOpenInvitation(token) {
+  if (!/^[a-f0-9]{64}$/i.test(token)) return null;
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  return AccountInvitation.findOne({
+    tokenHash, consumedAt: null, expiresAt: { $gt: new Date() }
+  });
+}
+
+function invitationEmailMatches(invitation, email) {
+  return !invitation.invitedEmail || invitation.invitedEmail.toLowerCase() === email;
+}
+
+async function requestInvitationEmailCode(req, res) {
+  try {
+    const token = clean(req.body?.invitationToken, 200);
+    const email = clean(req.body?.email, 254).toLowerCase();
+    const name = clean(req.body?.name, 100);
+    if (!emailPattern.test(email) || !/^[a-f0-9]{64}$/i.test(token)) {
+      return res.status(400).json({ message: 'This invitation or email address is invalid.' });
+    }
+    const invitation = await findOpenInvitation(token);
+    if (!invitation) return res.status(400).json({ message: 'This invitation is invalid, expired or already used.' });
+    if (!invitationEmailMatches(invitation, email)) {
+      return res.status(403).json({ message: 'This invitation belongs to a different email address.' });
+    }
+    if (await User.exists({ email })) {
+      return res.status(409).json({ message: 'An account with this email already exists.' });
+    }
+
+    await issueManagedInvitationCode(invitation, email, name);
+    return res.json({ message: 'A six-digit verification code has been sent to your email. It expires in five minutes.' });
+  } catch (error) {
+    if (error.code === 'EMAIL_OTP_COOLDOWN') return res.status(429).json({ message: error.message });
+    if (error.code === 'EMAIL_DELIVERY_NOT_CONFIGURED' || error.code === 'EMAIL_DELIVERY_FAILED') {
+      return res.status(503).json({ message: error.message });
+    }
+    console.error('Invitation email verification request failed:', error.message);
+    return res.status(500).json({ message: 'Unable to send the verification code right now.' });
+  }
+}
+
+async function verifyInvitationEmailCode(req, res) {
+  try {
+    const token = clean(req.body?.invitationToken, 200);
+    const email = clean(req.body?.email, 254).toLowerCase();
+    const code = clean(req.body?.code, 6);
+    if (!emailPattern.test(email) || !/^[a-f0-9]{64}$/i.test(token) || !/^\d{6}$/.test(code)) {
+      return res.status(400).json({ message: 'Enter the invited email address and six-digit code.' });
+    }
+    const invitation = await findOpenInvitation(token);
+    if (!invitation) return res.status(400).json({ message: 'This invitation is invalid, expired or already used.' });
+    if (!invitationEmailMatches(invitation, email)) {
+      return res.status(403).json({ message: 'This invitation belongs to a different email address.' });
+    }
+
+    const result = await verifyManagedInvitationCode(invitation, email, code);
+    if (!result.ok) {
+      const message = result.reason === 'expired' ? 'That code has expired. Request a new one.' :
+        result.reason === 'locked' ? 'Too many incorrect codes. Request a new verification code.' :
+        'That code is incorrect. Please check it and try again.';
+      return res.status(400).json({ message });
+    }
+    return res.json({ verified: true, message: 'Email verified. You may now submit your application. Administrator approval is still required.' });
+  } catch (error) {
+    console.error('Invitation email verification failed:', error.message);
+    return res.status(500).json({ message: 'Unable to verify this email right now.' });
+  }
+}
+
 async function registerInvitedAccount(req, res) {
   let claimedInvitationId = null;
+  let claimedVerificationId = null;
   let createdUserId = null;
   try {
     const token = clean(req.body?.invitationToken, 200);
@@ -66,23 +138,43 @@ async function registerInvitedAccount(req, res) {
       return res.status(400).json({ message: 'Provide a valid invitation, name, email, phone and a password of at least 12 characters.' });
     }
 
-    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
-    const invitation = await AccountInvitation.findOne({
-      tokenHash, consumedAt: null, expiresAt: { $gt: new Date() }
-    });
+    const invitation = await findOpenInvitation(token);
     if (!invitation) return res.status(400).json({ message: 'This invitation is invalid, expired or already used.' });
-    if (invitation.invitedEmail && invitation.invitedEmail !== email) {
+    if (!invitationEmailMatches(invitation, email)) {
       return res.status(403).json({ message: 'This invitation belongs to a different email address.' });
     }
     if (await User.exists({ email })) {
       return res.status(409).json({ message: 'An account with this email already exists.' });
     }
 
+    const verification = await ManagedInvitationEmailVerification.findOne({
+      invitation: invitation._id, email, verifiedAt: { $ne: null },
+      usedAt: null, expiresAt: { $gt: new Date() }
+    }).sort({ createdAt: -1 });
+    if (!verification) {
+      return res.status(403).json({ message: 'Verify ownership of your email address before submitting this application.' });
+    }
+
+    const claimedVerification = await ManagedInvitationEmailVerification.findOneAndUpdate(
+      { _id: verification._id, verifiedAt: { $ne: null }, usedAt: null, expiresAt: { $gt: new Date() } },
+      { $set: { usedAt: new Date() } }, { new: true }
+    );
+    if (!claimedVerification) {
+      return res.status(409).json({ message: 'Email verification has already been used or expired. Please verify your email again.' });
+    }
+    claimedVerificationId = claimedVerification._id;
+
     const claimed = await AccountInvitation.findOneAndUpdate(
       { _id: invitation._id, consumedAt: null, expiresAt: { $gt: new Date() } },
       { $set: { consumedAt: new Date() } }, { new: true }
     );
-    if (!claimed) return res.status(409).json({ message: 'This invitation has already been used.' });
+    if (!claimed) {
+      await ManagedInvitationEmailVerification.updateOne(
+        { _id: claimedVerificationId, usedAt: { $ne: null } }, { $set: { usedAt: null } }
+      );
+      claimedVerificationId = null;
+      return res.status(409).json({ message: 'This invitation has already been used.' });
+    }
     claimedInvitationId = invitation._id;
 
     const userRole = invitation.invitedRole === 'agent' ? 'marketeer' : invitation.invitedRole;
@@ -96,14 +188,15 @@ async function registerInvitedAccount(req, res) {
     createdUserId = user._id;
 
     const application = await AccountApplication.create({
-      user: user._id, requestedRole: invitation.invitedRole, invitedBy: invitation.invitedBy
+      user: user._id, requestedRole: invitation.invitedRole, invitedBy: invitation.invitedBy,
+      emailVerifiedAt: claimedVerification.verifiedAt
     });
     await AccountInvitation.updateOne(
       { _id: invitation._id }, { $set: { consumedBy: user._id } }
     );
     await audit({ _id: invitation.invitedBy }, 'managed_account_application_submitted',
-      user._id, 'Account application submitted using a private invitation.',
-      { requestedRole: invitation.invitedRole, applicationId: String(application._id) });
+      user._id, 'Account application submitted using a private invitation after email verification.',
+      { requestedRole: invitation.invitedRole, applicationId: String(application._id), emailVerified: true });
 
     return res.status(201).json({
       message: invitation.invitedRole === 'agent'
@@ -118,8 +211,14 @@ async function registerInvitedAccount(req, res) {
     }
     if (claimedInvitationId) {
       await AccountInvitation.updateOne(
-        { _id: claimedInvitationId, consumedBy: null },
-        { $set: { consumedAt: null } }
+        { _id: claimedInvitationId, consumedBy: { $in: [null, createdUserId] } },
+        { $set: { consumedAt: null, consumedBy: null } }
+      ).catch(() => {});
+    }
+    if (claimedVerificationId) {
+      await ManagedInvitationEmailVerification.updateOne(
+        { _id: claimedVerificationId, usedAt: { $ne: null } },
+        { $set: { usedAt: null } }
       ).catch(() => {});
     }
     if (error.code === 11000) return res.status(409).json({ message: 'An account with this email or application already exists.' });
@@ -207,4 +306,4 @@ async function listMyInvitations(req, res) {
   }
 }
 
-module.exports = { createInvitation, registerInvitedAccount, listApplications, reviewApplication, listMyInvitations };
+module.exports = { createInvitation, requestInvitationEmailCode, verifyInvitationEmailCode, registerInvitedAccount, listApplications, reviewApplication, listMyInvitations };

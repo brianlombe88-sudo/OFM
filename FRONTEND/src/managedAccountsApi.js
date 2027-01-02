@@ -29,6 +29,10 @@ async function request(path, { token, method = 'GET', body } = {}) {
 
 export const createManagedInvitation = (token, role, email) =>
   request('/api/auth/managed/invitations', { token, method: 'POST', body: { role, email } });
+export const requestInvitedEmailCode = details =>
+  request('/api/auth/managed/registration/request-code', { method: 'POST', body: details });
+export const verifyInvitedEmailCode = details =>
+  request('/api/auth/managed/registration/verify-code', { method: 'POST', body: details });
 export const registerInvitedAccount = details =>
   request('/api/auth/managed/register-invited', { method: 'POST', body: details });
 export const getManagedApplications = token =>
